@@ -1,0 +1,321 @@
+// 일기 · 행동 · 마감 탭 (v0.2)
+const DURATIONS = ['몇 분', '1시간 이내', '하루종일'];
+const DEFAULT_REWARDS = ['인센스 피우며 노래 듣기', '화이트 와인 사서 마시기'];
+
+async function loadExtra() {
+  S.memos = await DB.all('memos');
+  const kv = await DB.all('kv');
+  S.days = {};
+  for (const row of kv) if (row.key.startsWith('day:')) S.days[row.key.slice(4)] = row.value;
+  S.rewards = await DB.getKV('rewards', null);
+  if (!S.rewards) { S.rewards = DEFAULT_REWARDS.map((name) => ({ id: uid(), name })); await DB.setKV('rewards', S.rewards); }
+  S.rewardBox = await DB.getKV('rewardBox', []);
+}
+const getDay = (date) => S.days[date] || { facts: [], factsDone: false, reward: null };
+async function saveDay(date, day) { S.days[date] = day; await DB.setKV(`day:${date}`, day); }
+const memosOn = (date) => S.memos.filter((m) => m.date === date).sort((a, b) => b.ts - a.ts);
+const hhmm = (ts) => new Date(ts).toTimeString().slice(0, 5);
+const dayOrganized = (date) => { const d = S.days[date]; return !!(d && (d.factsDone || (d.facts && d.facts.length))); };
+
+// ---------- 일기 ----------
+function memoCard(m) {
+  if (S.ui.memoEdit === m.id) {
+    const ck = `memo:${m.id}`;
+    return `<div class="card" style="gap:8px"><p class="muted">${hhmm(m.ts)} 메모 고치기</p>
+      <label for="me-${m.id}" class="sr">메모 내용</label><textarea id="me-${m.id}" class="memo-input" rows="3">${esc(m.text)}</textarea>
+      <div class="grid3"><button class="btn big" data-act="memo-del" data-id="${m.id}" style="color:var(--warn)">${S.ui.confirm === ck ? '정말 삭제' : '삭제'}</button><button class="btn big" data-act="memo-edit-cancel">취소</button><button class="btn primary big" data-act="memo-update" data-id="${m.id}">저장</button></div></div>`;
+  }
+  return `<button class="memo" data-act="memo-edit" data-id="${m.id}"><span class="time">${hhmm(m.ts)}</span><span class="text">${esc(m.text)}</span></button>`;
+}
+function renderJournal() {
+  const list = memosOn(S.today);
+  let html = header('관찰하기');
+  html += `<section class="card" style="border:1.5px solid var(--accent);gap:8px">
+    <label for="memo" class="muted">너가 하는 모든 행동이 궁금해</label>
+    <textarea id="memo" class="memo-input" rows="3" placeholder="판단 없이, 생각나는 대로">${esc(S.ui.memoDraft || '')}</textarea>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="muted">시간 자동으로 저장됨</p><button class="btn primary big" data-act="memo-save" style="padding:0 20px">저장</button></div></section>`;
+  html += `<section style="display:flex;flex-direction:column;gap:8px"><div class="card-head"><h2 style="margin:0;font-size:15px">오늘 · ${fmtShort(S.today)}</h2><p class="muted">메모 ${list.length}</p></div>`;
+  html += list.length ? list.map(memoCard).join('') : `<p class="empty" style="background:var(--card);border-radius:var(--radius)">아직 메모가 없어요.</p>`;
+  html += `</section>`;
+  const dates = [...new Set(S.memos.map((m) => m.date))].filter((d) => d !== S.today).sort().reverse();
+  if (dates.length) {
+    html += `<section style="display:flex;flex-direction:column;gap:6px"><h2 style="margin:0 0 2px;font-size:15px">날짜별 파일</h2>`;
+    for (const d of dates.slice(0, S.ui.allFiles ? 999 : 14)) {
+      const n = S.memos.filter((m) => m.date === d).length;
+      const ok = dayOrganized(d);
+      html += `<button class="file" data-act="open-day" data-id="${d}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="t">${fmtLong(d)}</span><span class="d" style="${ok ? '' : 'color:var(--warn-ink)'}">메모 ${n} · ${ok ? '정리됨' : '정리 전'}</span></button>`;
+    }
+    if (dates.length > 14 && !S.ui.allFiles) html += `<button class="btn wide" data-act="all-files">전체 보기 (${dates.length})</button>`;
+    html += `</section>`;
+  }
+  $view.innerHTML = html;
+}
+function renderMemoDay() {
+  const d = S.ui.fileDate;
+  const list = memosOn(d).slice().reverse();
+  const day = getDay(d);
+  let html = subHeader(fmtLong(d));
+  html += `<section class="card"><div class="card-head"><h2>메모 ${list.length}</h2><p class="muted">${dayOrganized(d) ? '정리됨' : '정리 전'}</p></div>`;
+  html += list.map((m) => `<div style="display:flex;gap:12px"><span class="muted" style="width:38px;flex:none;font-weight:600;color:var(--accent)">${hhmm(m.ts)}</span><p style="margin:0;font-size:14.5px;line-height:1.6;white-space:pre-wrap">${esc(m.text)}</p></div>`).join('');
+  html += `</section>`;
+  if (day.facts.length) html += `<section class="card"><div class="card-head"><h2>관찰 정리</h2></div>${day.facts.map((f) => `<p style="margin:0;font-size:14px;padding:8px 12px;border:var(--border) solid var(--line);border-radius:11px">${esc(f.text)}</p>`).join('')}</section>`;
+  html += `<button class="btn primary big wide" data-act="close-for" data-id="${d}">${dayOrganized(d) ? '이 날 정리 다시 보기' : '이 날 정리하기'}</button>`;
+  $view.innerHTML = html;
+}
+
+// ---------- 행동 ----------
+const actions = () => S.logs.filter((l) => l.kind === 'action');
+function renderAction() {
+  const all = actions();
+  const today = all.filter((a) => a.date === S.today);
+  const type = S.ui.actType || 'did';
+  // 최근 7일
+  const days = Array.from({ length: 7 }, (_, i) => addDays(S.today, i - 6));
+  const counts = days.map((d) => ({ d, did: all.filter((a) => a.date === d && a.type === 'did').length, avoid: all.filter((a) => a.date === d && a.type === 'avoid').length }));
+  const max = Math.max(4, ...counts.map((c) => Math.max(c.did, c.avoid)));
+  let html = header('행동');
+  html += `<section class="card"><div class="card-head"><h2 style="font-size:14px">최근 7일</h2><div class="legend"><span><i style="background:var(--accent)"></i>했어</span><span><i style="background:var(--avoid)"></i>하기 싫었어</span></div></div>
+    <div class="week">${counts.map((c, i) => `<div class="day"><div class="bars"><span style="height:${Math.round((c.did / max) * 52) + 2}px;background:var(--accent)" title="했어 ${c.did}"></span><span style="height:${Math.round((c.avoid / max) * 52) + 2}px;background:var(--avoid)" title="하기 싫었어 ${c.avoid}"></span></div><p class="${i === 6 ? 'today' : ''}">${i === 6 ? '오늘' : WEEK[parseDay(c.d).getDay()]}</p></div>`).join('')}</div></section>`;
+  const recent = [...new Set(all.filter((a) => a.type === type && !a.parentId).sort((a, b) => b.ts - a.ts).map((a) => a.text))].slice(0, 6);
+  html += `<section class="card" style="border:1.5px solid var(--accent)">
+    <div class="toggle"><button class="${type === 'did' ? 'on' : ''}" data-act="act-type" data-v="did" aria-pressed="${type === 'did'}">했어</button><button class="${type === 'avoid' ? 'on' : ''}" data-act="act-type" data-v="avoid" aria-pressed="${type === 'avoid'}">하기 싫었어</button></div>
+    <div style="display:flex;gap:8px"><label for="act" class="sr">${type === 'did' ? '무엇을 했나요' : '무엇이 하기 싫었나요'}</label><input id="act" class="line-input" placeholder="${type === 'did' ? '무엇을 했나요' : '무엇이 하기 싫었나요'}" autocomplete="off" value="${esc(S.ui.actDraft || '')}"><button class="btn primary" style="min-height:44px;padding:0 16px" data-act="act-add">추가</button></div>
+    ${recent.length ? `<div class="chips">${recent.map((t) => `<button class="btn" data-act="act-chip" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</section>`;
+  const roots = today.filter((a) => !a.parentId).sort((a, b) => b.ts - a.ts);
+  html += `<section class="card" style="gap:0;padding:6px 16px">`;
+  if (!roots.length) html += `<p class="empty">오늘 기록한 행동이 없어요.</p>`;
+  for (const a of roots) {
+    const kids = today.filter((k) => k.parentId === a.id).sort((x, y) => x.ts - y.ts);
+    html += `<div class="act-item">${actRow(a)}`;
+    for (const k of kids) html += `<div class="act-row kid"><span class="time"></span><span class="dot" style="background:transparent"></span><button class="act-text" data-act="act-open" data-id="${k.id}">↳ ${esc(k.text)}${k.duration ? ` · <b style="color:var(--warn-ink)">${esc(k.duration)}</b>` : ''}</button></div>${actTools(k)}`;
+    if (a.type === 'avoid') {
+      if (S.ui.followFor === a.id) {
+        html += `<div class="follow"><label for="fu" class="sr">이어서 한 것</label><input id="fu" class="line-input" placeholder="~했다" autocomplete="off" value="${esc(S.ui.followDraft || '')}">
+          <div class="chips">${DURATIONS.map((d) => `<button class="btn ${S.ui.followDur === d ? 'dark' : ''}" data-act="follow-dur" data-v="${d}" aria-pressed="${S.ui.followDur === d}">${d}</button>`).join('')}</div>
+          <div class="grid2"><button class="btn big" data-act="follow-cancel">취소</button><button class="btn primary big" data-act="follow-add" data-id="${a.id}">추가</button></div></div>`;
+      } else {
+        html += `<button class="link" style="margin-left:60px" data-act="follow-open" data-id="${a.id}">+ 이어서 한 것</button>`;
+      }
+    }
+    html += `</div>`;
+  }
+  html += `</section>`;
+  $view.innerHTML = html;
+}
+function actRow(a) {
+  return `<div class="act-row"><span class="time">${hhmm(a.ts)}</span><span class="dot" style="background:${a.type === 'did' ? 'var(--accent)' : 'var(--avoid)'}"></span><button class="act-text" data-act="act-open" data-id="${a.id}">${esc(a.text)}</button></div>${actTools(a)}`;
+}
+function actTools(a) {
+  if (S.ui.actOpen !== a.id) return '';
+  const ck = `act:${a.id}`;
+  return `<div style="display:flex;justify-content:flex-end;gap:4px;padding-bottom:6px"><button class="link" style="color:var(--warn)" data-act="act-del" data-id="${a.id}">${S.ui.confirm === ck ? '정말 삭제' : '삭제'}</button></div>`;
+}
+
+// ---------- 마감 ----------
+const sentences = (text) => text.split(/\n+|(?<=[.!?。…~])\s+/).map((s) => s.trim()).filter(Boolean);
+function stepper(n) {
+  const one = n === 1
+    ? `<p class="stp on">① 메모 정리</p>`
+    : `<button class="stp" data-act="close-step" data-v="1">① 메모 정리 ✓</button>`;
+  const rest = (label) => n === 2 ? `<p class="stp on">${label}</p>` : `<button class="stp" data-act="close-step" data-v="2">${label}</button>`;
+  return `<div class="grid3">${one}${rest('② 계획 결과')}${rest('③ 보상')}</div>`;
+}
+function renderClose() {
+  const date = S.closeDate || S.today;
+  const isToday = date === S.today;
+  const title = `<div class="head"><div><p class="date">${fmtLong(date)}${isToday ? '' : ' · 지난 날'}</p><h1>하루 마무리</h1></div><div style="display:flex;align-items:center;gap:4px">${isToday ? '' : `<button class="btn" data-act="close-today">오늘로</button>`}<button class="icon-btn" data-act="open-settings" aria-label="설정">${ICON.gear}</button></div></div>`;
+  if ((S.closeStep || 1) === 1) return renderCloseMemo(date, title);
+  return renderCloseResult(date, title);
+}
+function renderCloseMemo(date, title) {
+  const list = memosOn(date).slice().reverse();
+  const day = getDay(date);
+  const pick = S.ui.pick;
+  let html = title + stepper(1);
+  html += `<section class="card"><div class="card-head"><h2>${isTodayLabel(date)} 메모 ${list.length}</h2><p class="muted">문장을 눌러 고르기</p></div>`;
+  if (!list.length) html += `<p class="empty">이 날 쓴 메모가 없어요.</p>`;
+  for (const m of list) {
+    const ss = sentences(m.text);
+    html += `<div style="display:flex;gap:10px"><span class="muted" style="width:38px;flex:none;font-weight:600;color:var(--accent);padding-top:3px">${hhmm(m.ts)}</span><p style="margin:0;font-size:14.5px;line-height:1.7">${ss.map((s, i) => `<button class="sent ${pick && pick.memoId === m.id && pick.i === i ? 'on' : ''}" data-act="pick" data-id="${m.id}" data-v="${i}">${esc(s)}</button>`).join(' ')}</p></div>`;
+  }
+  if (list.length) html += `<div class="pickbar"><p>${pick ? '선택한 문장' : '문장을 고르면 여기에 추가할 수 있어요'}</p><button class="btn" data-act="pick-add" ${pick ? '' : 'disabled'}>관찰 데이터</button></div>`;
+  html += `</section>`;
+  html += `<section class="card"><div class="card-head"><h2>오늘의 관찰 정리</h2><p class="muted">선택 · 1–3개</p></div>`;
+  if (!day.facts.length) html += `<p class="muted">아직 정리한 문장이 없어요.</p>`;
+  day.facts.forEach((f, i) => {
+    html += `<div style="display:flex;gap:6px;align-items:center"><label for="fact-${f.id}" class="sr">관찰 정리 ${i + 1}</label><input id="fact-${f.id}" class="line-input" data-input="fact" data-id="${f.id}" value="${esc(f.text)}"><button class="link" style="color:var(--quiet)" data-act="fact-del" data-id="${f.id}" aria-label="삭제">삭제</button></div>`;
+  });
+  html += `<button class="link" style="align-self:flex-start" data-act="fact-new">+ 직접 쓰기</button><p class="muted">해석은 빼고 한 일과 느낀 것만 남겨요</p></section>`;
+  html += `<div class="grid2"><button class="btn big" data-act="close-next" data-v="skip">건너뛰기</button><button class="btn primary big" data-act="close-next">다음: 계획 결과</button></div>`;
+  $view.innerHTML = html;
+}
+const isTodayLabel = (date) => (date === S.today ? '오늘' : fmtShort(date));
+const RES_LABEL = { done: '완료', ten: '10초', skip: '안 함' };
+function dayResults(date) {
+  const items = [];
+  for (const r of ROUTINES) {
+    const l = S.logs.find((x) => x.id === `r:${date}:${r.id}`);
+    items.push({ name: r.name, score: l ? { done: 100, ten: 10, skip: 0 }[l.result] : 0, label: l ? RES_LABEL[l.result] : '기록 없음', kind: l ? l.result : 'none' });
+  }
+  const sl = S.logs.filter((x) => x.kind === 'step' && x.date === date);
+  for (const l of sl) {
+    const st = S.steps.find((s) => s.id === l.refId);
+    const name = st ? st.name : '삭제된 단계';
+    if (l.result === 'progress') items.push({ name, score: l.pct, label: l.continued ? `10초 → 이어서 ${l.pct}%` : `이행 ${l.pct}%`, kind: 'done' });
+    if (l.result === 'ten') items.push({ name, score: 10, label: '10초 시도', kind: 'ten' });
+    if (l.result === 'postpone') items.push({ name, score: 0, label: `미룸 → ${fmtShort(l.to)}`, kind: 'skip' });
+  }
+  if (date === S.today) for (const st of todaySteps().filter((s) => !stepLog(s.id))) items.push({ name: st.name, score: 0, label: '기록 없음', kind: 'none' });
+  const rate = items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0;
+  return { items, rate };
+}
+function renderCloseResult(date, title) {
+  const { items, rate } = dayResults(date);
+  const day = getDay(date);
+  const n = (k) => items.filter((i) => k.includes(i.kind)).length;
+  let html = title + stepper(2);
+  html += `<section class="card"><div class="card-head"><h2>${isTodayLabel(date)} 결과</h2><p class="muted">이행률 <b style="font-size:18px;color:var(--ink)">${rate}%</b></p></div>
+    <div class="grid3">${[['완료·이행', n(['done'])], ['10초 시도', n(['ten'])], ['미룸·안 함', n(['skip', 'none'])]].map(([l, v]) => `<div class="stat"><p class="v">${v}</p><p class="l">${l}</p></div>`).join('')}</div>
+    <div>${items.map((i) => `<div class="res-row"><span>${esc(i.name)}</span><span class="${i.kind}">${esc(i.label)}</span></div>`).join('')}</div></section>`;
+  html += `<section class="card"><div class="card-head"><h2>보상</h2></div>`;
+  if (day.reward) {
+    const r = day.reward;
+    html += `<div class="result"><span>${r.choice === 'give' ? `<b>${esc(r.name)}</b>${r.boxed ? ' · 보상함에 넣음' : ' · 받음'}` : '<b>수고많았어</b> · 오늘은 넘어감'}</span><button class="link" data-act="reward-undo">되돌리기</button></div>`;
+  } else if (S.ui.rewardMode === 'give') {
+    html += `<p class="muted">무엇을 받을까요?</p><div style="display:flex;flex-direction:column;gap:6px">`;
+    html += S.rewards.map((r) => `<button class="choice ${S.ui.rewardPick === r.id ? 'on' : ''}" data-act="reward-pick" data-id="${r.id}" aria-pressed="${S.ui.rewardPick === r.id}"><span>${esc(r.name)}</span><span class="muted">${S.ui.rewardPick === r.id ? '선택됨' : ''}</span></button>`).join('');
+    html += S.ui.rewardAdd
+      ? `<div style="display:flex;gap:6px"><label for="rw-new" class="sr">새 보상</label><input id="rw-new" class="line-input" placeholder="새 보상" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="reward-add">추가</button></div>`
+      : `<button class="btn dashed" data-act="reward-add-open">+ 보상 추가</button>`;
+    html += `</div><div class="grid2"><button class="btn big" data-act="reward-give" data-v="box" ${S.ui.rewardPick ? '' : 'disabled'}>보상함에 넣기</button><button class="btn primary big" data-act="reward-give" data-v="now" ${S.ui.rewardPick ? '' : 'disabled'}>지금 받기</button></div>
+      <button class="link" style="align-self:flex-start" data-act="reward-mode" data-v="">← 뒤로</button>`;
+  } else {
+    html += `<div class="grid2"><button class="btn primary big" data-act="reward-mode" data-v="give">보상을 받자</button><button class="btn big" data-act="reward-pass">수고많았어</button></div>`;
+  }
+  const boxed = S.rewardBox.filter((b) => !b.usedDate);
+  if (boxed.length) {
+    html += `<div style="border-top:var(--border) solid var(--line-soft);padding-top:10px;display:flex;flex-direction:column;gap:6px"><p class="label" style="margin:0">보상함 ${boxed.length}</p>`;
+    html += boxed.map((b) => `<div class="res-row" style="border:0;padding:2px 0"><span>${esc(b.name)} <span class="muted">· ${fmtShort(b.earnedDate)}</span></span><button class="btn" data-act="box-use" data-id="${b.id}">받음</button></div>`).join('');
+    html += `</div>`;
+  }
+  html += `</section>`;
+  $view.innerHTML = html;
+}
+
+// ---------- 이벤트 ----------
+async function handleTabsAct(act, id, v) {
+  switch (act) {
+    case 'memo-save': {
+      const el = document.getElementById('memo');
+      const text = el.value.trim();
+      if (!text) { toast('메모를 적어 주세요'); return true; }
+      const now = Date.now();
+      const m = { id: uid(), date: dayStr(new Date(now)), ts: now, text };
+      S.memos.push(m); await DB.put('memos', m); S.ui.memoDraft = '';
+      toast(`${hhmm(now)} 저장됨`);
+      return true;
+    }
+    case 'memo-edit': S.ui.memoEdit = id; return true;
+    case 'memo-edit-cancel': S.ui.memoEdit = null; return true;
+    case 'memo-update': {
+      const text = document.getElementById(`me-${id}`).value.trim();
+      const m = S.memos.find((x) => x.id === id);
+      if (text && m) { m.text = text; await DB.put('memos', m); }
+      S.ui.memoEdit = null; return true;
+    }
+    case 'memo-del': {
+      if (S.ui.confirm !== `memo:${id}`) { S.ui.confirm = `memo:${id}`; return true; }
+      S.memos = S.memos.filter((x) => x.id !== id); await DB.del('memos', id); S.ui.memoEdit = null; S.ui.confirm = null; return true;
+    }
+    case 'open-day': S.view = 'memoday'; S.ui.fileDate = id; window.scrollTo(0, 0); return true;
+    case 'all-files': S.ui.allFiles = true; return true;
+    case 'close-for': S.view = null; S.tab = 'close'; S.closeDate = id; S.closeStep = 1; S.ui.pick = null; window.scrollTo(0, 0); return true;
+    case 'close-today': S.closeDate = null; S.closeStep = 1; S.ui.pick = null; return true;
+
+    case 'act-type': S.ui.actType = v; S.ui.actDraft = document.getElementById('act')?.value || ''; return true;
+    case 'act-chip': S.ui.actDraft = v; return true;
+    case 'act-add': {
+      const text = document.getElementById('act').value.trim();
+      if (!text) { toast('한 줄로 적어 주세요'); return true; }
+      const now = Date.now();
+      await putLog({ id: `a:${uid()}`, date: dayStr(new Date(now)), ts: now, kind: 'action', type: S.ui.actType || 'did', text });
+      S.ui.actDraft = ''; return true;
+    }
+    case 'act-open': S.ui.actOpen = S.ui.actOpen === id ? null : id; return true;
+    case 'act-del': {
+      if (S.ui.confirm !== `act:${id}`) { S.ui.confirm = `act:${id}`; return true; }
+      for (const k of S.logs.filter((l) => l.parentId === id)) await delLog(k.id);
+      await delLog(id); S.ui.confirm = null; S.ui.actOpen = null; return true;
+    }
+    case 'follow-open': S.ui.followFor = id; S.ui.followDur = null; S.ui.followDraft = ''; return true;
+    case 'follow-cancel': S.ui.followFor = null; return true;
+    case 'follow-dur': S.ui.followDur = S.ui.followDur === v ? null : v; S.ui.followDraft = document.getElementById('fu')?.value || ''; return true;
+    case 'follow-add': {
+      const text = document.getElementById('fu').value.trim();
+      if (!text) { toast('이어서 한 것을 적어 주세요'); return true; }
+      const parent = S.logs.find((l) => l.id === id);
+      await putLog({ id: `a:${uid()}`, date: parent.date, ts: Date.now(), kind: 'action', type: 'did', text, parentId: id, duration: S.ui.followDur || null });
+      S.ui.followFor = null; S.ui.followDur = null; S.ui.followDraft = ''; return true;
+    }
+
+    case 'close-step': S.closeStep = Number(v); window.scrollTo(0, 0); return true;
+    case 'pick': { const i = Number(v); S.ui.pick = S.ui.pick && S.ui.pick.memoId === id && S.ui.pick.i === i ? null : { memoId: id, i }; return true; }
+    case 'pick-add': {
+      const date = S.closeDate || S.today;
+      const m = S.memos.find((x) => x.id === S.ui.pick?.memoId);
+      if (!m) return true;
+      const text = sentences(m.text)[S.ui.pick.i];
+      const day = getDay(date);
+      await saveDay(date, { ...day, facts: day.facts.concat({ id: uid(), text, memoId: m.id }) });
+      S.ui.pick = null; return true;
+    }
+    case 'fact-new': { const date = S.closeDate || S.today; const day = getDay(date); await saveDay(date, { ...day, facts: day.facts.concat({ id: uid(), text: '' }) }); S.ui.focusFact = true; return true; }
+    case 'fact-del': { const date = S.closeDate || S.today; const day = getDay(date); await saveDay(date, { ...day, facts: day.facts.filter((f) => f.id !== id) }); return true; }
+    case 'close-next': {
+      const date = S.closeDate || S.today; const day = getDay(date);
+      const facts = day.facts.filter((f) => f.text.trim());
+      await saveDay(date, { ...day, facts, factsDone: v === 'skip' ? day.factsDone : facts.length > 0 });
+      S.closeStep = 2; S.ui.pick = null; window.scrollTo(0, 0); return true;
+    }
+    case 'reward-mode': S.ui.rewardMode = v || null; S.ui.rewardPick = null; return true;
+    case 'reward-pick': S.ui.rewardPick = S.ui.rewardPick === id ? null : id; return true;
+    case 'reward-add-open': S.ui.rewardAdd = true; return true;
+    case 'reward-add': {
+      const name = document.getElementById('rw-new').value.trim();
+      if (!name) return true;
+      const r = { id: uid(), name }; S.rewards.push(r); await DB.setKV('rewards', S.rewards);
+      S.ui.rewardAdd = false; S.ui.rewardPick = r.id; return true;
+    }
+    case 'reward-give': {
+      const date = S.closeDate || S.today; const r = S.rewards.find((x) => x.id === S.ui.rewardPick); if (!r) return true;
+      const boxId = uid(); const boxed = v === 'box';
+      S.rewardBox.push({ id: boxId, rewardId: r.id, name: r.name, earnedDate: date, usedDate: boxed ? null : S.today });
+      await DB.setKV('rewardBox', S.rewardBox);
+      await saveDay(date, { ...getDay(date), reward: { choice: 'give', rewardId: r.id, name: r.name, boxId, boxed }, closedAt: Date.now() });
+      S.ui.rewardMode = null; toast(boxed ? '보상함에 넣었어요' : '보상을 받았어요'); return true;
+    }
+    case 'reward-pass': { const date = S.closeDate || S.today; await saveDay(date, { ...getDay(date), reward: { choice: 'pass' }, closedAt: Date.now() }); toast('수고많았어'); return true; }
+    case 'reward-undo': {
+      const date = S.closeDate || S.today; const day = getDay(date);
+      if (day.reward?.boxId) { S.rewardBox = S.rewardBox.filter((b) => b.id !== day.reward.boxId); await DB.setKV('rewardBox', S.rewardBox); }
+      await saveDay(date, { ...day, reward: null, closedAt: null }); return true;
+    }
+    case 'box-use': { const b = S.rewardBox.find((x) => x.id === id); if (b) { b.usedDate = S.today; await DB.setKV('rewardBox', S.rewardBox); } toast('보상을 받았어요'); return true; }
+    case 'reward-del': {
+      if (S.ui.confirm !== `rw:${id}`) { S.ui.confirm = `rw:${id}`; return true; }
+      S.rewards = S.rewards.filter((r) => r.id !== id); await DB.setKV('rewards', S.rewards); S.ui.confirm = null; return true;
+    }
+  }
+  return false;
+}
+async function handleTabsChange(el) {
+  if (el.dataset.input === 'fact') {
+    const date = S.closeDate || S.today; const day = getDay(date);
+    await saveDay(date, { ...day, facts: day.facts.map((f) => (f.id === el.dataset.id ? { ...f, text: el.value.trim() } : f)) });
+    return true;
+  }
+  return false;
+}
+function afterRender() {
+  if (S.ui.focusFact) { S.ui.focusFact = false; const ins = document.querySelectorAll('[data-input=fact]'); if (ins.length) ins[ins.length - 1].focus(); }
+}

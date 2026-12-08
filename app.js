@@ -1,18 +1,18 @@
-// 나 관찰 기록 앱 v1 — 할일 탭 (루틴, 수건 카운트, 프로젝트 계획), 백업
-const APP_VERSION = '0.1.1';
+// 나 관찰 기록 앱 — 할일 탭 (루틴, 수건 카운트, 프로젝트 계획), 백업, 설정
+const APP_VERSION = '0.2.0';
 const ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
   { id: 'floor', name: '바닥 머리카락 쓸기' },
   { id: 'shower', name: '샤워', towel: true }
 ];
-const AREAS = ['생활', '학업', '경력', '기타'];
+const DEFAULT_AREAS = ['생활', '학업', '경력', '기타'];
 const ATTEMPTS = ['done', 'ten', 'progress'];
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
 const S = {
-  tab: 'todo', view: null, today: '',
-  plans: [], steps: [], logs: [],
+  tab: 'journal', view: null, today: '', closeDate: null, closeStep: 1,
+  plans: [], steps: [], logs: [], memos: [], days: {}, rewards: [], rewardBox: [], areas: [],
   towel: { count: 0, limit: 3, changes: [] },
   lastBackup: null, firstUse: null, persisted: null,
   ui: { resist: {}, open: {}, postponeTo: {}, confirm: null, addStep: null }
@@ -51,6 +51,8 @@ async function load() {
   S.lastBackup = await DB.getKV('lastBackup', null);
   S.firstUse = await DB.getKV('firstUse', null);
   if (!S.firstUse) { S.firstUse = S.today; await DB.setKV('firstUse', S.today); }
+  S.areas = await DB.getKV('areas', DEFAULT_AREAS.slice());
+  await loadExtra();
 }
 const logsOn = (date) => S.logs.filter((l) => l.date === date);
 const routineLog = (rid) => S.logs.find((l) => l.id === `r:${S.today}:${rid}`);
@@ -221,7 +223,7 @@ function renderPlans() {
   const plans = S.plans.slice().sort((a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1);
   html += `<section class="card"><div class="card-head"><h2>새 프로젝트</h2></div>
     <div class="field"><label for="np-name">이름</label><input id="np-name" placeholder="예: 세미나 발표 준비" autocomplete="off"></div>
-    <div class="fields2"><div class="field"><label for="np-area">분야</label><select id="np-area">${AREAS.map((a) => `<option>${a}</option>`).join('')}</select></div>
+    <div class="fields2"><div class="field"><label for="np-area">분야</label><select id="np-area">${S.areas.map((a) => `<option>${esc(a)}</option>`).join('')}</select></div>
     <div class="field"><label for="np-deadline">마감일 (선택)</label><input type="date" id="np-deadline"></div></div>
     <button class="btn primary big wide" data-act="add-plan">만들기</button></section>`;
   html += `<section class="card"><div class="card-head"><h2>진행 중</h2><p class="muted">${plans.length}개</p></div>`;
@@ -237,7 +239,7 @@ function renderPlans() {
       html += `<div class="sub ${s.status === 'done' ? 'done' : ''}"><span class="t">${esc(s.name)}</span><span class="d">${fmtShort(s.date)}${s.postponeCount ? ` · 미룸 ${s.postponeCount}` : ''}</span><button class="link" style="color:var(--quiet)" data-act="del-step" data-id="${s.id}">${S.ui.confirm === ck ? '정말 삭제' : '삭제'}</button></div>`;
     }
     if (S.ui.addStep === p.id) {
-      html += `<div class="fields2"><div class="field"><label for="ns-name">단계 이름</label><input id="ns-name" placeholder="하루 안에 끝낼 크기로" autocomplete="off"></div><div class="field"><label for="ns-date">할 날짜</label><input type="date" id="ns-date" value="${S.today}"></div></div>
+      html += `<div class="fields2"><div class="field"><label for="ns-name">과정</label><input id="ns-name" placeholder="하루 안에 끝낼 크기로" autocomplete="off"></div><div class="field"><label for="ns-date">할 날짜</label><input type="date" id="ns-date" value="${S.today}"></div></div>
         <div class="grid2"><button class="btn big" data-act="cancel-step">취소</button><button class="btn primary big" data-act="add-step" data-id="${p.id}">단계 추가</button></div>`;
     } else {
       html += `<button class="btn wide" data-act="open-add-step" data-id="${p.id}">+ 단계 추가</button>`;
@@ -259,36 +261,56 @@ async function renderSettings() {
   html += `<section class="card"><div class="card-head"><h2>수건</h2></div>
     <div class="field"><label for="towel-limit">교체 기준 (샤워 횟수)</label><select id="towel-limit" data-input="towel-limit">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${n === S.towel.limit ? 'selected' : ''}>${n}회</option>`).join('')}</select></div>
     <p class="muted">교체 기록: ${S.towel.changes.length ? S.towel.changes.slice(-5).map(fmtShort).join(' · ') : '없음'}</p></section>`;
+  html += `<section class="card"><div class="card-head"><h2>분야</h2></div><p class="muted">프로젝트를 만들 때 고르는 분야예요. 지운 분야도 이미 만든 프로젝트에는 그대로 남아요.</p>
+    ${S.areas.map((a) => `<div class="res-row"><span>${esc(a)}</span><button class="link" style="color:var(--quiet)" data-act="area-del" data-v="${esc(a)}">${S.ui.confirm === `area:${a}` ? '정말 삭제' : '삭제'}</button></div>`).join('')}
+    <div style="display:flex;gap:6px"><label for="area-new" class="sr">새 분야</label><input id="area-new" class="line-input" placeholder="새 분야 (예: 행정, 여행)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="area-add">추가</button></div></section>`;
+  html += `<section class="card"><div class="card-head"><h2>보상 목록</h2></div>
+    ${S.rewards.map((r) => `<div class="res-row"><span>${esc(r.name)}</span><button class="link" style="color:var(--quiet)" data-act="reward-del" data-id="${r.id}">${S.ui.confirm === `rw:${r.id}` ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p class="muted">보상이 없어요.</p>'}
+    <p class="muted">새 보상은 마감 탭의 '+ 보상 추가'에서 넣을 수 있어요.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>저장 상태</h2></div>
     <p class="muted">${S.persisted === true ? '이 기기에 영구 저장으로 설정돼 있어요.' : S.persisted === false ? '브라우저가 영구 저장을 허락하지 않았어요. 홈 화면에 추가한 앱으로 쓰고 백업을 자주 해 주세요.' : '저장 상태를 확인하는 중이에요.'}</p>
-    <p class="muted">기록 ${counts.logs}개 · 프로젝트 ${counts.plans}개 · 단계 ${counts.steps}개 · 버전 ${APP_VERSION}</p></section>`;
+    <p class="muted">메모 ${S.memos.length}개 · 기록 ${counts.logs}개 · 프로젝트 ${counts.plans}개 · 단계 ${counts.steps}개 · 버전 ${APP_VERSION}</p></section>`;
   $view.innerHTML = html;
 }
 
-function renderPlaceholder(title, text) {
-  $view.innerHTML = header(title) + `<div class="placeholder">${text}</div>`;
-}
 
 function render() {
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab && !S.view));
   document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
-  if (S.view === 'plans') return renderPlans();
-  if (S.view === 'settings') return renderSettings();
-  if (S.tab === 'todo') return renderTodo();
-  if (S.tab === 'journal') return renderPlaceholder('일기', '수시 메모는 다음 단계에서 만들어요.');
-  if (S.tab === 'action') return renderPlaceholder('행동', '행동 기록은 다음 단계에서 만들어요.');
-  if (S.tab === 'close') return renderPlaceholder('마감', '하루 마무리(메모 정리 · 계획 결과 · 보상)는 다음 단계에서 만들어요.');
+  if (S.view === 'plans') renderPlans();
+  else if (S.view === 'settings') renderSettings();
+  else if (S.view === 'memoday') renderMemoDay();
+  else if (S.tab === 'todo') renderTodo();
+  else if (S.tab === 'journal') renderJournal();
+  else if (S.tab === 'action') renderAction();
+  else if (S.tab === 'close') renderClose();
+  afterRender();
 }
 
 // ---------- 이벤트 ----------
 document.addEventListener('click', async (e) => {
   const tab = e.target.closest('.tab');
-  if (tab) { S.tab = tab.dataset.tab; S.view = null; S.ui.confirm = null; render(); window.scrollTo(0, 0); return; }
+  if (tab) {
+    if (S.tab === 'journal' && document.getElementById('memo')) S.ui.memoDraft = document.getElementById('memo').value;
+    S.tab = tab.dataset.tab; S.view = null; S.ui.confirm = null; render(); window.scrollTo(0, 0); return;
+  }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const { act, id, v } = el.dataset;
-  if (act !== 'del-plan' && act !== 'del-step' && act !== 'import') S.ui.confirm = null;
+  if (!['del-plan', 'del-step', 'import', 'memo-del', 'act-del', 'reward-del', 'area-del'].includes(act)) S.ui.confirm = null;
+  if (await handleTabsAct(act, id, v)) { render(); return; }
   switch (act) {
+    case 'area-add': {
+      const name = document.getElementById('area-new').value.trim();
+      if (!name) return;
+      if (!S.areas.includes(name)) { S.areas.push(name); await DB.setKV('areas', S.areas); toast(`'${name}' 분야를 추가했어요`); }
+      break;
+    }
+    case 'area-del': {
+      if (S.ui.confirm !== `area:${v}`) { S.ui.confirm = `area:${v}`; break; }
+      S.areas = S.areas.filter((a) => a !== v); await DB.setKV('areas', S.areas); S.ui.confirm = null;
+      break;
+    }
     case 'routine': await setRoutine(id, v); break;
     case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체를 기록했어요'); break;
     case 'resist': S.ui.resist[id] = S.ui.resist[id] === Number(v) ? undefined : Number(v); break;
@@ -306,7 +328,7 @@ document.addEventListener('click', async (e) => {
     case 'step-undo': await undoStep(id); break;
     case 'open-plans': S.view = 'plans'; window.scrollTo(0, 0); break;
     case 'open-settings': S.view = 'settings'; requestPersist(); window.scrollTo(0, 0); break;
-    case 'back': S.view = null; S.ui.addStep = null; window.scrollTo(0, 0); break;
+    case 'back': S.view = null; S.ui.addStep = null; S.ui.memoEdit = null; window.scrollTo(0, 0); break;
     case 'add-plan': {
       const name = document.getElementById('np-name').value.trim();
       if (!name) { toast('프로젝트 이름을 적어 주세요'); return; }
@@ -349,6 +371,7 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (await handleTabsChange(el)) return;
   if (el.id === 'importFile' && el.files[0]) { await importBackup(el.files[0]); el.value = ''; return; }
   if (el.dataset.input === 'postpone') { S.ui.postponeTo[el.dataset.id] = el.value; }
   if (el.dataset.input === 'towel-limit') { S.towel.limit = Number(el.value); await saveTowel(); toast('수건 교체 기준을 바꿨어요'); }
