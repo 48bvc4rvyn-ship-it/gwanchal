@@ -1,6 +1,6 @@
-// 나 관찰 기록 앱 — 할일 탭 (루틴, 수건 카운트, 프로젝트 계획), 백업, 설정
-const APP_VERSION = '0.2.1';
-const ROUTINES = [
+// 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
+const APP_VERSION = '0.3.0';
+const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
   { id: 'floor', name: '바닥 머리카락 쓸기' },
@@ -9,13 +9,16 @@ const ROUTINES = [
 const DEFAULT_AREAS = ['생활', '학업', '경력', '기타'];
 const ATTEMPTS = ['done', 'ten', 'progress'];
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const PRAISE = '수고 많았어 🫳';
+const REMINDER_PLAN = '미리알림';
 
 const S = {
   tab: 'journal', view: null, today: '', closeDate: null, closeStep: 1,
-  plans: [], steps: [], logs: [], memos: [], days: {}, rewards: [], rewardBox: [], areas: [],
+  plans: [], steps: [], logs: [], memos: [], days: {}, rewards: [], rewardBox: [], areas: [], routines: [],
   towel: { count: 0, limit: 3, changes: [] },
   lastBackup: null, firstUse: null, persisted: null,
-  ui: { resist: {}, open: {}, postponeTo: {}, confirm: null, addStep: null }
+  ui: { resist: {}, open: {}, postponeTo: {}, confirm: null, addStep: null, praise: null, rem: null }
 };
 
 // ---------- 날짜 ----------
@@ -38,10 +41,26 @@ function toast(msg) {
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2200);
 }
+const PX = (w, body) => `<svg viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
 const ICON = {
-  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'
+  title: PX(8, '<rect x="1" y="1" width="6" height="6" fill="#F7F1E8"/><rect x="2" y="4" width="1" height="1" fill="#5BA881"/><rect x="3" y="5" width="1" height="1" fill="#5BA881"/><rect x="4" y="4" width="1" height="1" fill="#5BA881"/><rect x="5" y="3" width="1" height="1" fill="#5BA881"/>'),
+  gear: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M3 13l2-2M11 5l2-2"/><rect x="5" y="5" width="6" height="6"/></svg>',
+  back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>'
 };
+const INK = '#3D3B4F';
+const ROUTINE_ICON = {
+  air: PX(11, `<rect x="1" y="1" width="9" height="9" fill="${INK}"/><rect x="2" y="2" width="3" height="3" fill="#F7F1E8"/><rect x="6" y="2" width="3" height="3" fill="#F7F1E8"/><rect x="2" y="6" width="3" height="3" fill="#F7F1E8"/><rect x="6" y="6" width="3" height="3" fill="#F7F1E8"/>`),
+  bed: PX(11, `<rect x="1" y="3" width="3" height="2" fill="#FFFDF9"/><rect x="1" y="5" width="9" height="3" fill="${INK}"/><rect x="1" y="8" width="1" height="2" fill="${INK}"/><rect x="9" y="8" width="1" height="2" fill="${INK}"/><rect x="4" y="4" width="6" height="1" fill="${INK}"/>`),
+  floor: PX(11, `<rect x="7" y="1" width="1" height="5" fill="${INK}"/><rect x="6" y="5" width="3" height="1" fill="${INK}"/><rect x="5" y="6" width="5" height="3" fill="#F0A351"/><rect x="5" y="9" width="1" height="1" fill="${INK}"/><rect x="7" y="9" width="1" height="1" fill="${INK}"/><rect x="9" y="9" width="1" height="1" fill="${INK}"/><rect x="1" y="9" width="2" height="1" fill="${INK}"/>`),
+  shower: PX(11, `<rect x="5" y="1" width="1" height="2" fill="#6B7A99"/><rect x="4" y="3" width="3" height="2" fill="#6B7A99"/><rect x="3" y="5" width="5" height="3" fill="#6B7A99"/><rect x="4" y="8" width="3" height="1" fill="#6B7A99"/><rect x="4" y="5" width="1" height="2" fill="#FFFDF9"/>`),
+  other: PX(11, `<rect x="2" y="2" width="7" height="7" fill="#FFFDF9"/><rect x="2" y="2" width="7" height="1" fill="${INK}"/><rect x="2" y="8" width="7" height="1" fill="${INK}"/><rect x="2" y="2" width="1" height="7" fill="${INK}"/><rect x="8" y="2" width="1" height="7" fill="${INK}"/><rect x="4" y="5" width="1" height="1" fill="#5BA881"/><rect x="5" y="6" width="1" height="1" fill="#5BA881"/><rect x="6" y="4" width="1" height="2" fill="#5BA881"/>`)
+};
+const TILE_COLORS = ['#B3DFEB', '#FCEDED', '#E9F0B4', '#E7F5F9', '#E6E3F7', '#FED57D'];
+function praiseArt() {
+  const star = (x, y, c) => `<rect x="${x}" y="${y - 1}" width="1" height="3" fill="${c}"/><rect x="${x - 1}" y="${y}" width="3" height="1" fill="${c}"/>`;
+  const stars = [[3, 4, '#FED57D'], [30, 3, '#F2A9A9'], [6, 15, '#98C1E9'], [28, 14, '#FED57D'], [17, 2, '#98C1E9']].map((a) => star(...a)).join('');
+  return `<svg viewBox="0 0 33 18" shape-rendering="crispEdges" aria-hidden="true">${stars}<rect x="11" y="6" width="11" height="9" fill="#FFFDF9"/><rect x="11" y="6" width="11" height="1" fill="${INK}"/><rect x="11" y="14" width="11" height="1" fill="${INK}"/><rect x="10" y="7" width="1" height="7" fill="${INK}"/><rect x="22" y="7" width="1" height="7" fill="${INK}"/><rect x="14" y="9" width="1" height="1" fill="${INK}"/><rect x="18" y="9" width="1" height="1" fill="${INK}"/><rect x="15" y="11" width="3" height="1" fill="${INK}"/><rect x="12" y="10" width="1" height="1" fill="#F2A9A9"/><rect x="20" y="10" width="1" height="1" fill="#F2A9A9"/></svg>`;
+}
 
 // ---------- 데이터 ----------
 async function load() {
@@ -52,15 +71,25 @@ async function load() {
   S.firstUse = await DB.getKV('firstUse', null);
   if (!S.firstUse) { S.firstUse = S.today; await DB.setKV('firstUse', S.today); }
   S.areas = await DB.getKV('areas', DEFAULT_AREAS.slice());
+  S.routines = await DB.getKV('routines', null);
+  if (!S.routines) { S.routines = DEFAULT_ROUTINES.map((r) => ({ ...r })); await DB.setKV('routines', S.routines); }
+  // 큰 할 일 순서: 없으면 만든 순서대로 채워요
+  const unordered = S.plans.filter((p) => typeof p.order !== 'number');
+  if (unordered.length) {
+    let max = Math.max(-1, ...S.plans.filter((p) => typeof p.order === 'number').map((p) => p.order));
+    for (const p of unordered.sort((a, b) => a.createdAt - b.createdAt)) { p.order = ++max; await DB.put('plans', p); }
+  }
   await loadExtra();
 }
-const logsOn = (date) => S.logs.filter((l) => l.date === date);
+const sortedPlans = () => S.plans.slice().sort((a, b) => a.order - b.order);
 const routineLog = (rid) => S.logs.find((l) => l.id === `r:${S.today}:${rid}`);
 const stepLog = (sid) => S.logs.find((l) => l.id === `s:${S.today}:${sid}`);
 async function putLog(log) { S.logs = S.logs.filter((l) => l.id !== log.id).concat(log); await DB.put('logs', log); }
 async function delLog(id) { S.logs = S.logs.filter((l) => l.id !== id); await DB.del('logs', id); }
 async function putStep(step) { S.steps = S.steps.filter((s) => s.id !== step.id).concat(step); await DB.put('steps', step); }
+async function putPlan(plan) { S.plans = S.plans.filter((p) => p.id !== plan.id).concat(plan); await DB.put('plans', plan); }
 async function saveTowel() { await DB.setKV('towel', S.towel); }
+async function saveRoutines() { await DB.setKV('routines', S.routines); }
 
 function streak() {
   const days = new Set(S.logs.filter((l) => ATTEMPTS.includes(l.result)).map((l) => l.date));
@@ -69,6 +98,12 @@ function streak() {
   while (days.has(d)) { n++; d = addDays(d, -1); }
   return n;
 }
+function showPraise(key, title, sub) {
+  S.ui.praise = { key, title, sub, until: Date.now() + 2500 };
+  setTimeout(() => { if (S.ui.praise && Date.now() >= S.ui.praise.until) { S.ui.praise = null; render(); } }, 2600);
+}
+const praiseOn = (key) => S.ui.praise && S.ui.praise.key === key && Date.now() < S.ui.praise.until;
+const praiseBox = () => `<div class="praise" role="status">${praiseArt()}<p class="big">${esc(S.ui.praise.title)}</p><p class="muted">${esc(S.ui.praise.sub)}</p></div>`;
 
 // ---------- 루틴 ----------
 async function setRoutine(rid, result) {
@@ -77,18 +112,23 @@ async function setRoutine(rid, result) {
   let willDone;
   if (prev && prev.result === result) { await delLog(prev.id); willDone = false; }
   else { await putLog({ id: `r:${S.today}:${rid}`, date: S.today, kind: 'routine', refId: rid, result, ts: Date.now() }); willDone = result === 'done'; }
-  const r = ROUTINES.find((x) => x.id === rid);
-  if (r.towel) {
+  const r = S.routines.find((x) => x.id === rid);
+  if (r && r.towel) {
     if (!wasDone && willDone) S.towel.count += 1;
     if (wasDone && !willDone) S.towel.count = Math.max(0, S.towel.count - 1);
     await saveTowel();
   }
+  if (!wasDone && willDone && S.routines.length && S.routines.every((x) => routineLog(x.id)?.result === 'done')) {
+    showPraise('routines', '루틴 다 끝냈어! ' + PRAISE, `루틴 ${S.routines.length}/${S.routines.length}`);
+  }
 }
-// ---------- 프로젝트 단계 ----------
+
+// ---------- 오늘 할 일 ----------
 function todaySteps() {
+  const order = (id) => S.plans.find((p) => p.id === id)?.order ?? 9999;
   return S.steps
     .filter((s) => stepLog(s.id) || (s.status === 'pending' && s.date <= S.today && S.plans.some((p) => p.id === s.planId)))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
+    .sort((a, b) => order(a.planId) - order(b.planId) || (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
 }
 async function logStep(sid, patch) {
   const step = S.steps.find((s) => s.id === sid);
@@ -97,6 +137,7 @@ async function logStep(sid, patch) {
   await putLog(log);
   if (log.result === 'progress' && log.pct === 100 && step.status !== 'done') await putStep({ ...step, status: 'done' });
   if (log.result === 'postpone') await putStep({ ...step, date: log.to, postponeCount: (step.postponeCount || 0) + 1 });
+  if (log.result === 'progress' && log.pct === 100) showPraise(`step:${sid}`, PRAISE, `${step.name} · 100%`);
   S.ui.open[sid] = null;
 }
 async function undoStep(sid) {
@@ -105,12 +146,44 @@ async function undoStep(sid) {
   await delLog(log.id);
   if (log.result === 'postpone') await putStep({ ...step, date: log.from, postponeCount: Math.max(0, (step.postponeCount || 1) - 1) });
   else if (step.status === 'done') await putStep({ ...step, status: 'pending' });
+  if (praiseOn(`step:${sid}`)) S.ui.praise = null;
 }
 function resultText(log) {
-  if (log.result === 'progress') return log.continued ? `10초 → 이어서 <b>${log.pct}%</b>` : `이행 <b>${log.pct}%</b>`;
-  if (log.result === 'ten') return '<b>10초 시도</b>';
-  if (log.result === 'postpone') return `미룸 → <b>${fmtShort(log.to)}</b>`;
+  if (log.result === 'progress') return log.continued ? `10초 → 이어서 <b>${log.pct}%</b>` : `완료 <b>${log.pct}%</b>`;
+  if (log.result === 'ten') return '<b>10초 해봤어</b>';
+  if (log.result === 'postpone') return `다음에 → <b>${fmtShort(log.to)}</b>`;
   return '';
+}
+
+// ---------- 미리알림 가져오기 ----------
+function parseReminderText(text) {
+  return [...new Set(text.split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•◦▪︎·]|\[ ?\]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean))].slice(0, 30);
+}
+async function readReminders() {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch (e) { text = ''; }
+  const items = parseReminderText(text);
+  S.ui.rem = { items: items.map((t) => ({ text: t, on: true })), manual: !items.length };
+  if (!items.length) toast('복사된 목록이 없어요. 직접 붙여 넣어 주세요');
+}
+async function addReminders() {
+  const picked = (S.ui.rem?.items || []).filter((i) => i.on).map((i) => i.text);
+  if (!picked.length) { S.ui.rem = null; return; }
+  let plan = S.plans.find((p) => p.name === REMINDER_PLAN && p.fromReminders);
+  if (!plan) {
+    plan = { id: uid(), name: REMINDER_PLAN, area: '기타', deadline: null, createdAt: Date.now(), order: Math.max(-1, ...S.plans.map((p) => p.order)) + 1, fromReminders: true };
+    await putPlan(plan);
+  }
+  let added = 0;
+  for (const name of picked) {
+    if (S.steps.some((s) => s.planId === plan.id && s.name === name && s.date === S.today)) continue;
+    await putStep({ id: uid(), planId: plan.id, name, date: S.today, status: 'pending', postponeCount: 0, createdAt: Date.now() + added });
+    added++;
+  }
+  S.ui.rem = null;
+  toast(added ? `오늘 할 일에 ${added}개를 넣었어요` : '이미 들어 있는 할 일이에요');
 }
 
 // ---------- 백업 ----------
@@ -151,117 +224,151 @@ function needsBackup() {
   return S.logs.length > 0 && diffDays(base, S.today) >= 7;
 }
 
-// ---------- 화면 ----------
-function header(title, extra = '') {
-  return `<div class="head"><div><p class="date">${fmtLong(S.today)}</p><h1>${title}</h1></div><div style="display:flex;align-items:center;gap:4px">${extra}<button class="icon-btn" data-act="open-settings" aria-label="설정">${ICON.gear}</button></div></div>`;
+// ---------- 화면 공통 ----------
+function header(title, opts = {}) {
+  const extra = opts.extra || '';
+  const date = opts.date === false ? '' : `<p class="date">&gt; ${opts.date || fmtLong(S.today)}</p>`;
+  return `<div class="titlebar"><span class="ico">${ICON.title}</span><h1>${esc(title)}</h1>${extra}<button class="tb-btn" data-act="open-settings" aria-label="설정">${ICON.gear}</button></div>${date}`;
 }
 function subHeader(title) {
-  return `<div class="head"><div style="display:flex;align-items:center;gap:4px"><button class="icon-btn" data-act="back" aria-label="뒤로">${ICON.back}</button><h1 style="margin:0">${title}</h1></div></div>`;
+  return `<div class="titlebar"><button class="tb-btn" data-act="back" aria-label="뒤로">${ICON.back}</button><h1>${esc(title)}</h1></div>`;
 }
 
-function routineRow(r) {
+// ---------- 계획 탭 ----------
+function routineRow(r, i) {
   const log = routineLog(r.id);
   const res = log?.result;
-  let sub = '아직 기록 없음', subCls = '';
-  if (res === 'done') { sub = `완료 · ${new Date(log.ts).toTimeString().slice(0, 5)}`; subCls = 'ok'; }
-  if (res === 'ten') sub = '10초 시도';
-  if (res === 'skip') sub = '안 함';
+  let sub = '아직 기록 없음';
+  if (res === 'done') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 완료`;
+  if (res === 'ten') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 시도`;
+  if (res === 'skip') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 안 함`;
   if (r.towel) sub += ` · 수건 ${S.towel.count}/${S.towel.limit}`;
-  const doneBtn = `<button class="btn ${res === 'done' ? 'on' : ''}" data-act="routine" data-id="${r.id}" data-v="done" aria-pressed="${res === 'done'}">완료</button>`;
-  return `<div class="row"><div class="name"><p class="t">${r.name}</p><p class="s ${subCls}">${sub}</p></div>
-    <div class="seg">${doneBtn}<button class="btn ${res === 'ten' ? 'soft-on' : ''}" data-act="routine" data-id="${r.id}" data-v="ten" aria-pressed="${res === 'ten'}">10초</button><button class="btn ${res === 'skip' ? 'dark' : ''}" data-act="routine" data-id="${r.id}" data-v="skip" aria-pressed="${res === 'skip'}">안 함</button></div></div>`;
+  const b = (v, label, cls) => `<button class="btn ${res === v ? cls : ''}" data-act="routine" data-id="${r.id}" data-v="${v}" aria-pressed="${res === v}">${label}</button>`;
+  return `<div class="row"><div class="tile" style="background:${TILE_COLORS[i % TILE_COLORS.length]}">${ROUTINE_ICON[r.id] || ROUTINE_ICON.other}</div><div class="name"><p class="t">${esc(r.name)}</p><p class="s">${sub}</p></div>
+    <div class="seg">${b('done', '완료', 'st-done')}${b('ten', '시도', 'st-try')}${b('skip', '안 함', 'st-skip')}</div></div>`;
 }
-
 function stepBlock(step) {
+  if (praiseOn(`step:${step.id}`)) return praiseBox();
   const plan = S.plans.find((p) => p.id === step.planId) || { name: '', area: '기타' };
   const log = stepLog(step.id);
-  const meta = [plan.deadline ? `마감 ${dday(plan.deadline)}` : '', step.postponeCount ? `미룸 ${step.postponeCount}회` : '', step.date < S.today && !log ? `${fmtShort(step.date)}부터` : ''].filter(Boolean).join(' · ');
+  const meta = [`[${esc(plan.area)}] ${esc(plan.name)}`, plan.deadline ? `마감 ${dday(plan.deadline)}` : '', step.postponeCount ? `미룸 ${step.postponeCount}회` : '', step.date < S.today && !log ? `${fmtShort(step.date)}부터` : ''].filter(Boolean).join(' · ');
   let body;
   if (log) {
     const cont = log.result === 'ten'
       ? (S.ui.open[step.id] === 'cont'
-        ? `<p class="label">이어서 얼마나 했나요?</p><div class="grid4">${[25, 50, 75, 100].map((p) => `<button class="btn big" data-act="step-cont" data-id="${step.id}" data-v="${p}">${p}%</button>`).join('')}</div>`
-        : `<button class="btn outline big wide" data-act="step-open" data-id="${step.id}" data-v="cont">이어서 했어요</button>`)
+        ? `<p class="label">이어서 얼마나 했어?</p><div class="grid4">${[25, 50, 75, 100].map((p) => `<button class="btn big" data-act="step-cont" data-id="${step.id}" data-v="${p}">${p}%</button>`).join('')}</div>`
+        : `<button class="btn big wide" data-act="step-open" data-id="${step.id}" data-v="cont">이어서 했어</button>`)
       : '';
-    body = `<div class="result"><span>${resultText(log)}${log.resistance ? ` · 하기 싫은 정도 ${log.resistance}` : ''}</span><button class="link" data-act="step-undo" data-id="${step.id}">되돌리기</button></div>${cont}`;
+    body = `<div class="result"><span>${resultText(log)}${log.resistance ? ` · 하기 싫은 정도 ${log.resistance}` : ''}</span><button class="link" data-act="step-undo" data-id="${step.id}">취소</button></div>${cont}`;
   } else {
     const r = S.ui.resist[step.id];
     const open = S.ui.open[step.id];
     let extra = '';
-    if (open === 'pct') extra = `<p class="label">얼마나 했나요?</p><div class="grid4">${[25, 50, 75, 100].map((p) => `<button class="btn big" data-act="step-pct" data-id="${step.id}" data-v="${p}">${p}%</button>`).join('')}</div>`;
+    if (open === 'pct') extra = `<p class="label">얼마나 했어?</p><div class="grid4">${[25, 50, 75, 100].map((p) => `<button class="btn big" data-act="step-pct" data-id="${step.id}" data-v="${p}">${p}%</button>`).join('')}</div>`;
     if (open === 'postpone') {
       const to = S.ui.postponeTo[step.id] || addDays(S.today, 1);
-      extra = `<div class="field"><label for="pp-${step.id}">언제로 미룰까요?</label><input type="date" id="pp-${step.id}" data-input="postpone" data-id="${step.id}" value="${to}" min="${addDays(S.today, 1)}"></div><button class="btn dark big wide" data-act="step-postpone" data-id="${step.id}">미루기</button>`;
+      extra = `<div class="field"><label for="pp-${step.id}">언제 할까?</label><input type="date" id="pp-${step.id}" data-input="postpone" data-id="${step.id}" value="${to}" min="${addDays(S.today, 1)}"></div><button class="btn st-later big wide" data-act="step-postpone" data-id="${step.id}">이 날로 옮기기</button>`;
     }
-    body = `<div><p class="label">하기 싫은 정도</p><div class="grid5">${[1, 2, 3, 4, 5].map((n) => `<button class="btn ${r === n ? 'dark' : ''}" data-act="resist" data-id="${step.id}" data-v="${n}" aria-pressed="${r === n}">${n}</button>`).join('')}</div></div>
-      <div class="grid3"><button class="btn big ${open === 'pct' ? 'on' : 'primary'}" data-act="step-open" data-id="${step.id}" data-v="pct">이행</button><button class="btn big outline" data-act="step-ten" data-id="${step.id}">10초 시도</button><button class="btn big ${open === 'postpone' ? 'dark' : ''}" data-act="step-open" data-id="${step.id}" data-v="postpone">미루기</button></div>${extra}`;
+    body = `<div class="resist"><p>하기 싫은 정도</p><div class="grid5">${[1, 2, 3, 4, 5].map((n) => `<button class="btn ${r === n ? 'dark' : ''}" data-act="resist" data-id="${step.id}" data-v="${n}" aria-pressed="${r === n}">${n}</button>`).join('')}</div></div>
+      <div class="grid3"><button class="btn big ${open === 'pct' ? 'st-done' : ''}" data-act="step-open" data-id="${step.id}" data-v="pct">완료</button><button class="btn big" data-act="step-ten" data-id="${step.id}">10초만 해보자</button><button class="btn big ${open === 'postpone' ? 'st-later' : ''}" data-act="step-open" data-id="${step.id}" data-v="postpone">다음에</button></div>${extra}`;
   }
-  return `<div class="step"><div class="tags"><span class="tag">${esc(plan.area)}</span><span class="muted">${esc(plan.name)}${meta ? ` · ${meta}` : ''}</span></div><p class="title">${esc(step.name)}</p>${body}</div>`;
+  return `<div class="task"><p class="meta">${meta}</p><p class="title">${esc(step.name)}</p>${body}</div>`;
 }
-
+function remindersCard() {
+  const rem = S.ui.rem;
+  if (!rem) return '';
+  let html = `<section class="card"><div class="card-head"><h2>미리알림에서 가져오기</h2></div>`;
+  if (rem.manual) {
+    html += `<p class="muted">단축어로 복사한 목록을 아래에 붙여 넣어 주세요. 한 줄에 하나씩이에요.</p>
+      <label for="rem-paste" class="sr">미리알림 목록</label><textarea id="rem-paste" class="paste" placeholder="빨래 개기&#10;은행 서류 챙기기"></textarea>
+      <div class="grid2"><button class="btn big" data-act="rem-cancel">취소</button><button class="btn primary big" data-act="rem-parse">목록 보기</button></div>`;
+  } else {
+    html += rem.items.map((it, i) => `<button class="check ${it.on ? 'on' : ''}" data-act="rem-toggle" data-v="${i}" aria-pressed="${it.on}"><span class="box">${it.on ? '✓' : ''}</span>${esc(it.text)}</button>`).join('');
+    const n = rem.items.filter((i) => i.on).length;
+    html += `<div class="grid2"><button class="btn big" data-act="rem-cancel">취소</button><button class="btn primary big" data-act="rem-add" ${n ? '' : 'disabled'}>오늘 할 일에 넣기 (${n})</button></div>`;
+  }
+  return html + `</section>`;
+}
 function renderTodo() {
-  const done = ROUTINES.filter((r) => routineLog(r.id)?.result === 'done').length;
+  const rDone = S.routines.filter((r) => routineLog(r.id)?.result === 'done').length;
   const steps = todaySteps();
-  const stepsDone = steps.filter((s) => stepLog(s.id)).length;
+  const sDone = steps.filter((s) => { const l = stepLog(s.id); return l && l.result === 'progress' && l.pct === 100; }).length;
   const st = streak();
-  let html = header('할일', st > 0 ? `<p class="pill">시도 연속 ${st}일</p>` : '');
+  const d = parseDay(S.today);
+  let html = header('계획', { date: false });
+  html += `<div class="profile"><div class="tile-date"><p class="m">${MONTHS[d.getMonth()]}</p><p class="d">${pad(d.getDate())}</p></div>
+    <div><p class="big">${fmtLong(S.today)}</p>${st > 0 ? `<p class="line"><span class="dot"></span>🍀 ${st}일째 연속</p>` : ''}<p class="line muted">루틴 ${rDone}/${S.routines.length} · 할 일 ${sDone}/${steps.length}</p></div></div>`;
   if (S.towel.count >= S.towel.limit) {
-    html += `<div class="banner"><p>수건 ${S.towel.count}/${S.towel.limit} · 다음 샤워 전에 교체</p><button class="btn warn" data-act="towel-reset">교체함</button></div>`;
+    html += `<div class="banner"><p><span class="bang">!</span> 수건 ${S.towel.count}/${S.towel.limit} · 다음 샤워 때 바꿔!!</p><button class="btn warn" data-act="towel-reset">교체 완료</button></div>`;
   }
   if (needsBackup()) {
     html += `<div class="banner info"><p>마지막 백업 후 7일이 지났어요</p><button class="btn primary" data-act="export">백업하기</button></div>`;
   }
-  html += `<section class="card" style="padding-bottom:6px"><div class="card-head"><h2>루틴</h2><p class="muted">${done} / ${ROUTINES.length}</p></div><div>${ROUTINES.map(routineRow).join('')}</div></section>`;
-  html += `<section class="card"><div class="card-head"><h2>오늘의 프로젝트 단계</h2><p class="muted">${steps.length ? `${stepsDone} / ${steps.length}` : ''}</p></div>`;
-  html += steps.length ? `<div>${steps.map(stepBlock).join('')}</div>` : `<p class="empty">오늘 할 단계가 없어요.<br>프로젝트를 만들고 단계를 나눠 보세요.</p>`;
-  html += `<button class="btn big wide" data-act="open-plans">프로젝트 관리</button></section>`;
+  html += `<p class="sec">∨ 루틴 (${rDone}/${S.routines.length})</p>`;
+  if (praiseOn('routines')) html += praiseBox();
+  html += S.routines.length ? S.routines.map(routineRow).join('') : `<p class="empty">루틴이 없어요. 설정에서 추가할 수 있어요.</p>`;
+  html += `<p class="sec">∨ 오늘 할 일 (${sDone}/${steps.length})</p>`;
+  html += remindersCard();
+  html += steps.length ? steps.map(stepBlock).join('') : `<p class="empty">오늘 할 일이 없어요.</p>`;
+  html += `<div class="grid2"><button class="btn big" data-act="open-plans">할 일 관리</button><button class="btn big" data-act="rem-read">미리알림 가져오기</button></div>`;
   $view.innerHTML = html;
 }
 
+// ---------- 할 일 관리 ----------
 function renderPlans() {
-  let html = subHeader('프로젝트');
-  const plans = S.plans.slice().sort((a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1);
-  html += `<section class="card"><div class="card-head"><h2>새 프로젝트</h2></div>
+  let html = subHeader('할 일 관리');
+  const plans = sortedPlans();
+  html += `<section class="card"><div class="card-head"><h2>새 큰 할 일</h2></div>
     <div class="field"><label for="np-name">이름</label><input id="np-name" placeholder="예: 세미나 발표 준비" autocomplete="off"></div>
     <div class="fields2"><div class="field"><label for="np-area">분야</label><select id="np-area">${S.areas.map((a) => `<option>${esc(a)}</option>`).join('')}</select></div>
     <div class="field"><label for="np-deadline">마감일 (선택)</label><input type="date" id="np-deadline"></div></div>
     <button class="btn primary big wide" data-act="add-plan">만들기</button></section>`;
-  html += `<section class="card"><div class="card-head"><h2>진행 중</h2><p class="muted">${plans.length}개</p></div>`;
-  if (!plans.length) html += `<p class="empty">아직 프로젝트가 없어요.</p>`;
-  for (const p of plans) {
-    const steps = S.steps.filter((s) => s.planId === p.id).sort((a, b) => (a.date < b.date ? -1 : 1));
+  html += `<section class="card"><div class="card-head"><h2>큰 할 일</h2><p class="muted">${plans.length}개 · ▲▼로 순서 바꾸기</p></div>`;
+  if (!plans.length) html += `<p class="empty">아직 큰 할 일이 없어요.</p>`;
+  plans.forEach((p, idx) => {
+    const steps = S.steps.filter((s) => s.planId === p.id).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
     const doneN = steps.filter((s) => s.status === 'done').length;
-    const confirmKey = `plan:${p.id}`;
-    html += `<div class="plan"><div class="plan-head"><div><div class="tags"><span class="tag">${esc(p.area)}</span><span class="muted">${p.deadline ? `마감 ${fmtShort(p.deadline)} · ${dday(p.deadline)}` : '마감 없음'} · 단계 ${doneN}/${steps.length}</span></div><p style="font-size:15px;font-weight:600;margin-top:6px">${esc(p.name)}</p></div>
-      <button class="link" style="color:var(--warn)" data-act="del-plan" data-id="${p.id}">${S.ui.confirm === confirmKey ? '정말 삭제' : '삭제'}</button></div>`;
+    const ck = `plan:${p.id}`;
+    html += `<div class="plan"><div class="plan-head"><div style="min-width:0"><div class="tags"><span class="tag">${esc(p.area)}</span><span class="muted">${p.deadline ? `마감 ${fmtShort(p.deadline)} · ${dday(p.deadline)}` : '마감 없음'} · 과정 ${doneN}/${steps.length}</span></div><p style="font-size:15px;font-weight:700;margin-top:6px">${esc(p.name)}</p></div>
+      <div class="order"><button class="btn" data-act="plan-move" data-id="${p.id}" data-v="-1" aria-label="위로" ${idx === 0 ? 'disabled' : ''}>▲</button><button class="btn" data-act="plan-move" data-id="${p.id}" data-v="1" aria-label="아래로" ${idx === plans.length - 1 ? 'disabled' : ''}>▼</button></div></div>`;
     for (const s of steps) {
-      const ck = `step:${s.id}`;
-      html += `<div class="sub ${s.status === 'done' ? 'done' : ''}"><span class="t">${esc(s.name)}</span><span class="d">${fmtShort(s.date)}${s.postponeCount ? ` · 미룸 ${s.postponeCount}` : ''}</span><button class="link" style="color:var(--quiet)" data-act="del-step" data-id="${s.id}">${S.ui.confirm === ck ? '정말 삭제' : '삭제'}</button></div>`;
+      const sk = `step:${s.id}`;
+      html += `<div class="sub ${s.status === 'done' ? 'done' : ''}"><span class="t">${esc(s.name)}</span><span class="d">${fmtShort(s.date)}${s.postponeCount ? ` · 미룸 ${s.postponeCount}` : ''}</span><button class="link" style="color:var(--quiet)" data-act="del-step" data-id="${s.id}">${S.ui.confirm === sk ? '정말 삭제' : '삭제'}</button></div>`;
     }
     if (S.ui.addStep === p.id) {
-      html += `<div class="fields2"><div class="field"><label for="ns-name">과정</label><input id="ns-name" placeholder="하루 안에 끝낼 크기로" autocomplete="off"></div><div class="field"><label for="ns-date">할 날짜</label><input type="date" id="ns-date" value="${S.today}"></div></div>
-        <div class="grid2"><button class="btn big" data-act="cancel-step">취소</button><button class="btn primary big" data-act="add-step" data-id="${p.id}">단계 추가</button></div>`;
+      html += `<div class="fields2"><div class="field"><label for="ns-name">과정</label><input id="ns-name" placeholder="하루 안에 끝낼 크기로" autocomplete="off"></div><div class="field"><label for="ns-date">할 날짜</label><input type="date" id="ns-date" value="${S.ui.addStepDate || S.today}"></div></div>
+        <div class="grid2"><button class="btn big" data-act="cancel-step">취소</button><button class="btn primary big" data-act="add-step" data-id="${p.id}">과정 추가</button></div>`;
     } else {
-      html += `<button class="btn wide" data-act="open-add-step" data-id="${p.id}">+ 단계 추가</button>`;
+      html += `<div class="grid2"><button class="btn" data-act="open-add-step" data-id="${p.id}">+ 과정 추가</button><button class="btn" style="color:#8A4A12" data-act="del-plan" data-id="${p.id}">${S.ui.confirm === ck ? '정말 삭제' : '큰 할 일 삭제'}</button></div>`;
     }
     html += `</div>`;
-  }
+  });
   html += `</section>`;
   $view.innerHTML = html;
 }
 
-async function renderSettings() {
-  const counts = { logs: S.logs.length, plans: S.plans.length, steps: S.steps.length };
+// ---------- 설정 ----------
+function renderSettings() {
   let html = subHeader('설정');
   html += `<section class="card"><div class="card-head"><h2>백업</h2></div>
     <p class="muted">기록은 이 기기 안에만 저장돼요. 주 1회 백업 파일을 만들어 AirDrop으로 Mac에 옮겨 주세요. 저장할 때는 iCloud Drive가 아닌 '나의 iPhone'을 골라요.</p>
-    <p style="margin:0;font-size:14px">마지막 백업: <b>${S.lastBackup ? fmtLong(S.lastBackup) : '아직 없음'}</b></p>
+    <p style="font-size:13px">마지막 백업: <b>${S.lastBackup ? fmtLong(S.lastBackup) : '아직 없음'}</b></p>
     <button class="btn primary big wide" data-act="export">백업 파일 만들기</button>
     <button class="btn big wide" data-act="import">${S.ui.confirm === 'import' ? '지금 기록을 덮어써요 · 파일 고르기' : '백업 불러오기'}</button></section>`;
+  html += `<section class="card"><div class="card-head"><h2>루틴 관리</h2><p class="muted">이름은 고치면 바로 저장돼요</p></div>`;
+  S.routines.forEach((r, i) => {
+    const ck = `routine:${r.id}`;
+    html += `<div class="edit-row"><label for="rt-${r.id}" class="sr">루틴 이름</label><input id="rt-${r.id}" class="line-input" data-input="routine-name" data-id="${r.id}" value="${esc(r.name)}">
+      <button class="btn ${r.towel ? 'st-try' : ''}" data-act="routine-towel" data-id="${r.id}" aria-pressed="${!!r.towel}" title="수건 카운트">수건</button>
+      <button class="btn" data-act="routine-move" data-id="${r.id}" data-v="-1" aria-label="위로" ${i === 0 ? 'disabled' : ''}>▲</button><button class="btn" data-act="routine-move" data-id="${r.id}" data-v="1" aria-label="아래로" ${i === S.routines.length - 1 ? 'disabled' : ''}>▼</button>
+      <button class="btn" style="color:#8A4A12" data-act="routine-del" data-id="${r.id}">${S.ui.confirm === ck ? '정말' : '삭제'}</button></div>`;
+  });
+  html += `<div style="display:flex;gap:6px"><label for="rt-new" class="sr">새 루틴</label><input id="rt-new" class="line-input" placeholder="새 루틴 (예: 물 한 컵)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="routine-add">추가</button></div>
+    <p class="muted">'수건'을 켠 루틴을 완료하면 수건 횟수가 올라가요. 지운 루틴의 지난 기록은 남아 있어요.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>수건</h2></div>
-    <div class="field"><label for="towel-limit">교체 기준 (샤워 횟수)</label><select id="towel-limit" data-input="towel-limit">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${n === S.towel.limit ? 'selected' : ''}>${n}회</option>`).join('')}</select></div>
+    <div class="field"><label for="towel-limit">교체 기준 (횟수)</label><select id="towel-limit" data-input="towel-limit">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${n === S.towel.limit ? 'selected' : ''}>${n}회</option>`).join('')}</select></div>
     <p class="muted">교체 기록: ${S.towel.changes.length ? S.towel.changes.slice(-5).map(fmtShort).join(' · ') : '없음'}</p></section>`;
-  html += `<section class="card"><div class="card-head"><h2>분야</h2></div><p class="muted">프로젝트를 만들 때 고르는 분야예요. 지운 분야도 이미 만든 프로젝트에는 그대로 남아요.</p>
+  html += `<section class="card"><div class="card-head"><h2>분야</h2></div><p class="muted">큰 할 일을 만들 때 고르는 분야예요. 지운 분야도 이미 만든 큰 할 일에는 그대로 남아요.</p>
     ${S.areas.map((a) => `<div class="res-row"><span>${esc(a)}</span><button class="link" style="color:var(--quiet)" data-act="area-del" data-v="${esc(a)}">${S.ui.confirm === `area:${a}` ? '정말 삭제' : '삭제'}</button></div>`).join('')}
     <div style="display:flex;gap:6px"><label for="area-new" class="sr">새 분야</label><input id="area-new" class="line-input" placeholder="새 분야 (예: 행정, 여행)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="area-add">추가</button></div></section>`;
   html += `<section class="card"><div class="card-head"><h2>보상 목록</h2></div>
@@ -269,14 +376,16 @@ async function renderSettings() {
     <p class="muted">새 보상은 마감 탭의 '+ 보상 추가'에서 넣을 수 있어요.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>저장 상태</h2></div>
     <p class="muted">${S.persisted === true ? '이 기기에 영구 저장으로 설정돼 있어요.' : S.persisted === false ? '브라우저가 영구 저장을 허락하지 않았어요. 홈 화면에 추가한 앱으로 쓰고 백업을 자주 해 주세요.' : '저장 상태를 확인하는 중이에요.'}</p>
-    <p class="muted">메모 ${S.memos.length}개 · 기록 ${counts.logs}개 · 프로젝트 ${counts.plans}개 · 단계 ${counts.steps}개 · 버전 ${APP_VERSION}</p></section>`;
+    <p class="muted">메모 ${S.memos.length}개 · 기록 ${S.logs.length}개 · 큰 할 일 ${S.plans.length}개 · 과정 ${S.steps.length}개 · 버전 ${APP_VERSION}</p></section>`;
   $view.innerHTML = html;
 }
 
-
 function render() {
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab && !S.view));
-  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
+  document.querySelectorAll('.tab').forEach((b) => {
+    const on = b.dataset.tab === S.tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
+  });
   if (S.view === 'plans') renderPlans();
   else if (S.view === 'settings') renderSettings();
   else if (S.view === 'memoday') renderMemoDay();
@@ -288,6 +397,7 @@ function render() {
 }
 
 // ---------- 이벤트 ----------
+const CONFIRM_ACTS = ['del-plan', 'del-step', 'import', 'memo-del', 'act-del', 'reward-del', 'area-del', 'routine-del'];
 document.addEventListener('click', async (e) => {
   const tab = e.target.closest('.tab');
   if (tab) {
@@ -297,7 +407,7 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const { act, id, v } = el.dataset;
-  if (!['del-plan', 'del-step', 'import', 'memo-del', 'act-del', 'reward-del', 'area-del'].includes(act)) S.ui.confirm = null;
+  if (!CONFIRM_ACTS.includes(act)) S.ui.confirm = null;
   if (await handleTabsAct(act, id, v)) { render(); return; }
   switch (act) {
     case 'area-add': {
@@ -312,6 +422,30 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'routine': await setRoutine(id, v); break;
+    case 'routine-add': {
+      const name = document.getElementById('rt-new').value.trim();
+      if (!name) { toast('루틴 이름을 적어 주세요'); return; }
+      S.routines.push({ id: 'r' + uid(), name }); await saveRoutines(); toast('루틴을 추가했어요');
+      break;
+    }
+    case 'routine-move': {
+      const i = S.routines.findIndex((r) => r.id === id); const j = i + Number(v);
+      if (i < 0 || j < 0 || j >= S.routines.length) break;
+      [S.routines[i], S.routines[j]] = [S.routines[j], S.routines[i]]; await saveRoutines();
+      break;
+    }
+    case 'routine-towel': {
+      const r = S.routines.find((x) => x.id === id);
+      const on = !r.towel;
+      S.routines.forEach((x) => { x.towel = false; });
+      r.towel = on; await saveRoutines();
+      break;
+    }
+    case 'routine-del': {
+      if (S.ui.confirm !== `routine:${id}`) { S.ui.confirm = `routine:${id}`; break; }
+      S.routines = S.routines.filter((r) => r.id !== id); await saveRoutines(); S.ui.confirm = null;
+      break;
+    }
     case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체를 기록했어요'); break;
     case 'resist': S.ui.resist[id] = S.ui.resist[id] === Number(v) ? undefined : Number(v); break;
     case 'step-open': S.ui.open[id] = S.ui.open[id] === v ? null : v; break;
@@ -326,24 +460,41 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'step-undo': await undoStep(id); break;
+    case 'rem-read': await readReminders(); break;
+    case 'rem-parse': {
+      const items = parseReminderText(document.getElementById('rem-paste').value);
+      if (!items.length) { toast('목록이 비어 있어요'); return; }
+      S.ui.rem = { items: items.map((t) => ({ text: t, on: true })), manual: false };
+      break;
+    }
+    case 'rem-toggle': { const it = S.ui.rem?.items[Number(v)]; if (it) it.on = !it.on; break; }
+    case 'rem-cancel': S.ui.rem = null; break;
+    case 'rem-add': await addReminders(); break;
     case 'open-plans': S.view = 'plans'; window.scrollTo(0, 0); break;
     case 'open-settings': S.view = 'settings'; requestPersist(); window.scrollTo(0, 0); break;
     case 'back': S.view = null; S.ui.addStep = null; S.ui.memoEdit = null; window.scrollTo(0, 0); break;
     case 'add-plan': {
       const name = document.getElementById('np-name').value.trim();
-      if (!name) { toast('프로젝트 이름을 적어 주세요'); return; }
-      const plan = { id: uid(), name, area: document.getElementById('np-area').value, deadline: document.getElementById('np-deadline').value || null, createdAt: Date.now() };
-      S.plans.push(plan); await DB.put('plans', plan); S.ui.addStep = plan.id;
+      if (!name) { toast('큰 할 일 이름을 적어 주세요'); return; }
+      const plan = { id: uid(), name, area: document.getElementById('np-area').value, deadline: document.getElementById('np-deadline').value || null, createdAt: Date.now(), order: Math.max(-1, ...S.plans.map((p) => p.order)) + 1 };
+      await putPlan(plan); S.ui.addStep = plan.id;
       break;
     }
-    case 'open-add-step': S.ui.addStep = id; break;
+    case 'plan-move': {
+      const plans = sortedPlans(); const i = plans.findIndex((p) => p.id === id); const j = i + Number(v);
+      if (i < 0 || j < 0 || j >= plans.length) break;
+      const a = plans[i], b = plans[j]; const t = a.order; a.order = b.order; b.order = t;
+      await putPlan(a); await putPlan(b);
+      break;
+    }
+    case 'open-add-step': S.ui.addStep = id; S.ui.addStepDate = null; break;
     case 'cancel-step': S.ui.addStep = null; break;
     case 'add-step': {
       const name = document.getElementById('ns-name').value.trim();
       const date = document.getElementById('ns-date').value || S.today;
-      if (!name) { toast('단계 이름을 적어 주세요'); return; }
+      if (!name) { toast('과정 이름을 적어 주세요'); return; }
       await putStep({ id: uid(), planId: id, name, date, status: 'pending', postponeCount: 0, createdAt: Date.now() });
-      toast('단계를 추가했어요');
+      S.ui.addStepDate = date; toast('과정을 추가했어요');
       break;
     }
     case 'del-step': {
@@ -375,6 +526,10 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'importFile' && el.files[0]) { await importBackup(el.files[0]); el.value = ''; return; }
   if (el.dataset.input === 'postpone') { S.ui.postponeTo[el.dataset.id] = el.value; }
   if (el.dataset.input === 'towel-limit') { S.towel.limit = Number(el.value); await saveTowel(); toast('수건 교체 기준을 바꿨어요'); }
+  if (el.dataset.input === 'routine-name') {
+    const r = S.routines.find((x) => x.id === el.dataset.id); const name = el.value.trim();
+    if (r && name) { r.name = name; await saveRoutines(); toast('루틴 이름을 바꿨어요'); } else if (r) el.value = r.name;
+  }
 });
 
 async function requestPersist() {
@@ -389,9 +544,7 @@ async function requestPersist() {
 
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible') return;
-  const changed = dayStr() !== S.today;
-  if (changed) { await load(); S.ui.resist = {}; S.ui.open = {}; }
-  if (changed) render();
+  if (dayStr() !== S.today) { await load(); S.ui.resist = {}; S.ui.open = {}; render(); }
 });
 
 (async function init() {
