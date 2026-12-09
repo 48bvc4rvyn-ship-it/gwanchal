@@ -50,7 +50,7 @@ function renderJournal() {
     <label for="memo" class="muted">너가 하는 모든 행동이 궁금해</label>
     <textarea id="memo" class="memo-input" rows="3" placeholder="판단 없이, 생각나는 대로">${esc(S.ui.memoDraft || '')}</textarea>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="muted">시간 자동으로 저장됨</p><button class="btn primary big" data-act="memo-save" style="padding:0 20px">기록</button></div></section>`;
-  html += `<section style="display:flex;flex-direction:column;gap:8px"><div class="card-head"><h2 style="margin:0;font-size:15px">오늘 · ${fmtShort(S.today)}</h2><p class="muted">메모 ${list.length}</p></div>`;
+  html += `<section style="display:flex;flex-direction:column;gap:8px"><div class="card-head"><h2 style="margin:0;font-size:15px">오늘 · ${parseDay(S.today).getMonth() + 1}월 ${parseDay(S.today).getDate()}일</h2><p class="muted">메모 ${list.length}</p></div>`;
   html += list.length ? list.map(memoCard).join('') : `<p class="empty" style="background:var(--panel);border:2px solid var(--line)">아직 메모가 없어요.</p>`;
   html += `</section>`;
   const dates = [...new Set(S.memos.map((m) => m.date))].filter((d) => d !== S.today).sort().reverse();

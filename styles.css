@@ -62,7 +62,7 @@ p { margin: 0; }
 .tile-date .d { font-size: 22px; font-weight: 700; line-height: 1; }
 .profile .big { font-size: 17px; font-weight: 700; }
 .profile .line { font-size: 12px; margin-top: 3px; }
-.dot { display: inline-block; width: 8px; height: 8px; background: var(--clover); border: 1px solid var(--line); margin-right: 5px; }
+.dot { display: inline-block; width: 8px; height: 8px; background: #6AF8B0; border: 1px solid var(--line); margin-right: 5px; }
 
 /* 알림 띠 */
 .banner { display: flex; align-items: center; gap: 8px; background: var(--warn-bg); border: 2px solid var(--line); padding: 6px 6px 6px 8px; }

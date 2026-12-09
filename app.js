@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.4';
+const APP_VERSION = '0.3.5';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -55,7 +55,8 @@ const ROUTINE_ICON = {
   shower: PX(11, `<rect x="5" y="1" width="1" height="2" fill="#6B7A99"/><rect x="4" y="3" width="3" height="2" fill="#6B7A99"/><rect x="3" y="5" width="5" height="3" fill="#6B7A99"/><rect x="4" y="8" width="3" height="1" fill="#6B7A99"/><rect x="4" y="5" width="1" height="2" fill="#FFFDF9"/>`),
   other: PX(11, `<rect x="2" y="2" width="7" height="7" fill="#FFFDF9"/><rect x="2" y="2" width="7" height="1" fill="${INK}"/><rect x="2" y="8" width="7" height="1" fill="${INK}"/><rect x="2" y="2" width="1" height="7" fill="${INK}"/><rect x="8" y="2" width="1" height="7" fill="${INK}"/><rect x="4" y="5" width="1" height="1" fill="#5BA881"/><rect x="5" y="6" width="1" height="1" fill="#5BA881"/><rect x="6" y="4" width="1" height="2" fill="#5BA881"/>`)
 };
-const TILE_COLORS = ['#B3DFEB', '#FCEDED', '#E9F0B4', '#E7F5F9', '#E6E3F7', '#FED57D'];
+const TILE_COLORS = ['#B3DFEB', '#D99D9D', '#E9F0B4', '#E7F5F9', '#E6E3F7', '#FED57D'];
+const TILE_BY_ID = { air: '#B3DFEB', bed: '#D99D9D', floor: '#E9F0B4', shower: '#E7F5F9' };
 function praiseArt() {
   const star = (x, y, c) => `<rect x="${x}" y="${y - 1}" width="1" height="3" fill="${c}"/><rect x="${x - 1}" y="${y}" width="3" height="1" fill="${c}"/>`;
   const stars = [[3, 4, '#FED57D'], [30, 3, '#F2A9A9'], [6, 15, '#98C1E9'], [28, 14, '#FED57D'], [17, 2, '#98C1E9']].map((a) => star(...a)).join('');
@@ -269,13 +270,13 @@ function subHeader(title) {
 function routineRow(r, i) {
   const log = routineLog(r.id);
   const res = log?.result;
-  let sub = '아직 기록 없음';
+  let sub = r.towel ? '' : '아직 기록 없음';
   if (res === 'done') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 완료`;
   if (res === 'ten') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 시도`;
   if (res === 'skip') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 안 함`;
-  if (r.towel) sub += ` · 수건 ${S.towel.count}/${S.towel.limit}`;
+  if (r.towel) sub += `${sub ? ' · ' : ''}수건 ${S.towel.count}/${S.towel.limit}`;
   const b = (v, label, cls) => `<button class="btn ${res === v ? cls : ''}" data-act="routine" data-id="${r.id}" data-v="${v}" aria-pressed="${res === v}">${label}</button>`;
-  return `<div class="row"><div class="tile" style="background:${TILE_COLORS[i % TILE_COLORS.length]}">${ROUTINE_ICON[r.id] || ROUTINE_ICON.other}</div><div class="name"><p class="t">${esc(r.name)}</p><p class="s">${sub}</p></div>
+  return `<div class="row"><div class="tile" style="background:${TILE_BY_ID[r.id] || TILE_COLORS[i % TILE_COLORS.length]}">${ROUTINE_ICON[r.id] || ROUTINE_ICON.other}</div><div class="name"><p class="t">${esc(r.name)}</p><p class="s">${sub}</p></div>
     <div class="seg">${b('done', '완료', 'st-done')}${b('ten', '시도', 'st-try')}${b('skip', '안 함', 'st-skip')}</div></div>`;
 }
 function stepBlock(step) {
@@ -327,7 +328,7 @@ function renderTodo() {
   const d = parseDay(S.today);
   let html = header('계획', { date: false });
   html += `<div class="profile"><div class="tile-date"><p class="m">${MONTHS[d.getMonth()]}</p><p class="d">${pad(d.getDate())}</p></div>
-    <div><p class="big">${fmtLong(S.today)}</p>${st > 0 ? `<p class="line"><span class="dot"></span>🍀 ${st}일째 연속</p>` : ''}<p class="line muted">루틴 ${rDone}/${S.routines.length} · 할 일 ${sDone}/${steps.length}</p></div></div>`;
+    <div><p class="big">${fmtLong(S.today)}</p>${st > 0 ? `<p class="line"><span class="dot"></span>${st}일째</p>` : ''}<p class="line muted">루틴 ${rDone}/${S.routines.length} · 할 일 ${sDone}/${steps.length}</p></div></div>`;
   if (S.towel.count >= S.towel.limit) {
     html += `<div class="banner"><p><span class="bang">!</span> 수건 ${S.towel.count}/${S.towel.limit} · 다음 샤워 때 바꿔!!</p><button class="btn warn" data-act="towel-reset">교체 완료</button></div>`;
   }
