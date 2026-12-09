@@ -214,7 +214,7 @@ input::placeholder, textarea::placeholder { color: #8E8BA0; }
 .celebrate { position: fixed; inset: 0; z-index: 40; background: #FCECED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; animation: pop .3s steps(3); }
 .celebrate .cf { position: absolute; border: 1px solid var(--line); animation: twinkle 1.6s steps(2) infinite; }
 .celebrate .badge { position: relative; font-size: 13px; padding: 6px 12px; background: var(--title); border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--line); }
-.celebrate .buddy { position: relative; width: 200px; height: 170px; animation: hop 1s steps(2) infinite; }
+.celebrate .buddy { position: relative; width: 220px; height: 180px; animation: hop 1s steps(2) infinite; }
 .celebrate .buddy svg { width: 100%; height: 100%; }
 .celebrate .big { position: relative; font-size: 26px; font-weight: 700; }
 .celebrate .chips2 { position: relative; display: flex; gap: 8px; }
