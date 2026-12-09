@@ -28,7 +28,7 @@ body { min-height: 100dvh; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
-.view { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 18px calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.view { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 36px) 18px calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
 
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .head .date { margin: 0; font-size: 13px; color: var(--quiet); }

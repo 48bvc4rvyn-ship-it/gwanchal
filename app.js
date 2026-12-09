@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 할일 탭 (루틴, 수건 카운트, 프로젝트 계획), 백업, 설정
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.2.1';
 const ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
