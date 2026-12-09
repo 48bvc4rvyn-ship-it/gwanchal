@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.3';
+const APP_VERSION = '0.3.4';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -71,6 +71,7 @@ async function load() {
   S.firstUse = await DB.getKV('firstUse', null);
   if (!S.firstUse) { S.firstUse = S.today; await DB.setKV('firstUse', S.today); }
   S.areas = await DB.getKV('areas', DEFAULT_AREAS.slice());
+  S.celebrateImg = await DB.getKV('celebrateImg', null);
   S.routines = await DB.getKV('routines', null);
   if (!S.routines) { S.routines = DEFAULT_ROUTINES.map((r) => ({ ...r })); await DB.setKV('routines', S.routines); }
   // 큰 할 일 순서: 없으면 만든 순서대로 채워요
@@ -246,7 +247,7 @@ function renderCelebrate() {
   el.id = 'celebrate'; el.className = 'celebrate'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '오늘 완료 축하');
   const W = Math.min(window.innerWidth, 560) / 390, H = window.innerHeight / 844;
   const conf = CONFETTI.map(([x, y, col, s], i) => `<span class="cf" style="left:${Math.round(x * W)}px;top:${Math.round(y * H)}px;width:${s}px;height:${s}px;background:${col};animation-delay:${(i % 5) * 0.3}s"></span>`).join('');
-  el.innerHTML = `<div aria-hidden="true">${conf}</div><p class="badge">★ 오늘 할 일 끝 ★</p><div class="buddy">${BUDDY}</div>
+  el.innerHTML = `<div aria-hidden="true">${conf}</div><p class="badge">★ 오늘 할 일 끝 ★</p>${S.celebrateImg ? `<div class="buddy photo"><img src="${S.celebrateImg}" alt="축하 그림"></div>` : `<div class="buddy">${BUDDY}</div>`}
     <p class="big">너무 잘했어 !!</p><p class="muted">${fmtLong(S.today)}</p>
     <div class="chips2"><span style="background:var(--done)">루틴 ${c.r}/${c.r}</span>${c.s ? `<span style="background:#B6DAFC">할 일 ${c.s}/${c.s}</span>` : ''}</div>
     <p class="hint">화면을 누르면 닫혀</p>`;
@@ -394,6 +395,10 @@ function renderSettings() {
   });
   html += `<div style="display:flex;gap:6px"><label for="rt-new" class="sr">새 루틴</label><input id="rt-new" class="line-input" placeholder="새 루틴 (예: 물 한 컵)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="routine-add">추가</button></div>
     <p class="muted">'수건'을 켠 루틴을 완료하면 수건 횟수가 올라가요. 지운 루틴의 지난 기록은 남아 있어요.</p></section>`;
+  html += `<section class="card"><div class="card-head"><h2>축하 화면 그림</h2></div>
+    <p class="muted">하루 할 일을 다 끝냈을 때 나오는 그림이에요. 고른 사진은 이 iPhone 안에만 저장돼요. 흰 배경은 자동으로 지워져요.</p>
+    <div style="display:flex;gap:10px;align-items:center"><div style="width:72px;height:72px;flex:none;border:2px solid var(--line);background:#FCECED;display:grid;place-items:center">${S.celebrateImg ? `<img src="${S.celebrateImg}" alt="" style="max-width:100%;max-height:100%">` : `<span style="width:60px;height:50px;display:block">${BUDDY}</span>`}</div>
+    <div class="grid2" style="flex:1"><button class="btn big" data-act="img-pick">사진 고르기</button><button class="btn big" data-act="img-reset" ${S.celebrateImg ? '' : 'disabled'}>기본 개구리</button></div></div></section>`;
   html += `<section class="card"><div class="card-head"><h2>키워드 사전</h2></div>
     <p class="muted">행동 탭에 쓴 문장에 아래 단어가 들어 있으면 태그가 자동으로 붙어요. 단어는 쉼표(,)로 나눠 적어요.</p>`;
   for (const k of S.keywords) {
@@ -497,6 +502,8 @@ document.addEventListener('click', async (e) => {
       S.keywords = S.keywords.filter((k) => k.id !== id); await DB.setKV('keywords', S.keywords); S.ui.confirm = null;
       break;
     }
+    case 'img-pick': document.getElementById('imgFile').click(); return;
+    case 'img-reset': S.celebrateImg = null; await DB.setKV('celebrateImg', null); toast('기본 개구리로 바꿨어요'); break;
     case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체를 기록했어요'); break;
     case 'resist': S.ui.resist[id] = S.ui.resist[id] === Number(v) ? undefined : Number(v); break;
     case 'step-open': S.ui.open[id] = S.ui.open[id] === v ? null : v; break;
@@ -575,6 +582,11 @@ document.addEventListener('change', async (e) => {
   const el = e.target;
   if (await handleTabsChange(el)) return;
   if (el.id === 'importFile' && el.files[0]) { await importBackup(el.files[0]); el.value = ''; return; }
+  if (el.id === 'imgFile' && el.files[0]) {
+    try { S.celebrateImg = await shrinkImage(el.files[0], 640); await DB.setKV('celebrateImg', S.celebrateImg); toast('축하 그림을 바꿨어요'); }
+    catch (err) { toast('이 사진은 쓸 수 없어요'); }
+    el.value = ''; render(); return;
+  }
   if (el.dataset.input === 'postpone') { S.ui.postponeTo[el.dataset.id] = el.value; }
   if (el.dataset.input === 'towel-limit') { S.towel.limit = Number(el.value); await saveTowel(); toast('수건 교체 기준을 바꿨어요'); }
   if (el.dataset.input === 'kw-tag' || el.dataset.input === 'kw-words') {
@@ -591,6 +603,35 @@ document.addEventListener('change', async (e) => {
   }
 });
 
+function shrinkImage(file, max) {
+  // 흰 배경은 투명하게 바꾸고, 그림이 있는 부분만 남기도록 잘라요
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h); const p = d.data;
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const lo = Math.min(p[i], p[i + 1], p[i + 2]);
+        if (lo > 238) p[i + 3] = 0;
+        else if (lo > 220) p[i + 3] = Math.round(255 * (238 - lo) / 18);
+        if (p[i + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      g.putImageData(d, 0, 0);
+      if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+      const pad = 8; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+      const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      URL.revokeObjectURL(url); resolve(o.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
 async function requestPersist() {
   try {
     if (navigator.storage && navigator.storage.persisted) {

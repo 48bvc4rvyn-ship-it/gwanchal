@@ -225,3 +225,5 @@ input::placeholder, textarea::placeholder { color: #8E8BA0; }
 @keyframes twinkle { 50% { opacity: .35; } }
 @keyframes hop { 50% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .celebrate, .celebrate .cf, .celebrate .buddy, .praise { animation: none; } }
+.celebrate .buddy.photo { width: 220px; height: 220px; animation: hop 1.2s steps(2) infinite; }
+.celebrate .buddy.photo img { width: 100%; height: 100%; object-fit: contain; }
