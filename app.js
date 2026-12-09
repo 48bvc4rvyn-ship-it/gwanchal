@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.1';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -224,6 +224,36 @@ function needsBackup() {
   return S.logs.length > 0 && diffDays(base, S.today) >= 7;
 }
 
+// ---------- 하루 완료 축하 ----------
+const BUDDY = '<svg viewBox="0 0 20 17" shape-rendering="crispEdges" role="img" aria-label="두 팔을 든 픽셀 친구"><rect x="2" y="0" width="1" height="1" fill="#3D3B4F"/><rect x="17" y="0" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="1" width="1" height="1" fill="#FFFDF9"/><rect x="3" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="16" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="17" y="1" width="1" height="1" fill="#FFFDF9"/><rect x="18" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="2" width="1" height="1" fill="#FFFDF9"/><rect x="3" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="16" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="17" y="2" width="1" height="1" fill="#FFFDF9"/><rect x="18" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="3" width="1" height="1" fill="#FFFDF9"/><rect x="4" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="7" y="3" width="6" height="1" fill="#3D3B4F"/><rect x="15" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="16" y="3" width="1" height="1" fill="#FFFDF9"/><rect x="17" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="4" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="4" width="1" height="1" fill="#FFFDF9"/><rect x="5" y="4" width="2" height="1" fill="#3D3B4F"/><rect x="7" y="4" width="6" height="1" fill="#FFFDF9"/><rect x="13" y="4" width="2" height="1" fill="#3D3B4F"/><rect x="15" y="4" width="1" height="1" fill="#FFFDF9"/><rect x="16" y="4" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="5" width="1" height="1" fill="#3D3B4F"/><rect x="5" y="5" width="10" height="1" fill="#FFFDF9"/><rect x="15" y="5" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="6" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="6" width="12" height="1" fill="#FFFDF9"/><rect x="16" y="6" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="7" width="2" height="1" fill="#FFFDF9"/><rect x="6" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="7" y="7" width="6" height="1" fill="#FFFDF9"/><rect x="13" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="14" y="7" width="2" height="1" fill="#FFFDF9"/><rect x="16" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="8" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="8" width="2" height="1" fill="#FFFDF9"/><rect x="6" y="8" width="1" height="1" fill="#3D3B4F"/><rect x="7" y="8" width="6" height="1" fill="#FFFDF9"/><rect x="13" y="8" width="1" height="1" fill="#3D3B4F"/><rect x="14" y="8" width="2" height="1" fill="#FFFDF9"/><rect x="16" y="8" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="9" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="9" width="1" height="1" fill="#FFFDF9"/><rect x="5" y="9" width="1" height="1" fill="#F2A9A9"/><rect x="6" y="9" width="8" height="1" fill="#FFFDF9"/><rect x="14" y="9" width="1" height="1" fill="#F2A9A9"/><rect x="15" y="9" width="1" height="1" fill="#FFFDF9"/><rect x="16" y="9" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="10" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="10" width="4" height="1" fill="#FFFDF9"/><rect x="8" y="10" width="1" height="1" fill="#3D3B4F"/><rect x="9" y="10" width="2" height="1" fill="#FFFDF9"/><rect x="11" y="10" width="1" height="1" fill="#3D3B4F"/><rect x="12" y="10" width="4" height="1" fill="#FFFDF9"/><rect x="16" y="10" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="11" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="11" width="5" height="1" fill="#FFFDF9"/><rect x="9" y="11" width="2" height="1" fill="#3D3B4F"/><rect x="11" y="11" width="5" height="1" fill="#FFFDF9"/><rect x="16" y="11" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="12" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="12" width="12" height="1" fill="#FFFDF9"/><rect x="16" y="12" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="13" width="1" height="1" fill="#3D3B4F"/><rect x="5" y="13" width="10" height="1" fill="#FFFDF9"/><rect x="15" y="13" width="1" height="1" fill="#3D3B4F"/><rect x="5" y="14" width="10" height="1" fill="#3D3B4F"/><rect x="6" y="15" width="2" height="1" fill="#3D3B4F"/><rect x="12" y="15" width="2" height="1" fill="#3D3B4F"/><rect x="6" y="16" width="2" height="1" fill="#3D3B4F"/><rect x="12" y="16" width="2" height="1" fill="#3D3B4F"/></svg>';
+const CONFETTI = [[24, 70, '#FED57D', 10], [330, 96, '#98C1E9', 12], [60, 160, '#F2A9A9', 8], [300, 190, '#5BA881', 8], [40, 300, '#98C1E9', 10], [342, 320, '#FED57D', 8], [70, 560, '#5BA881', 10], [318, 600, '#F2A9A9', 12], [30, 700, '#FED57D', 8], [352, 720, '#98C1E9', 8], [180, 96, '#F0A351', 8], [200, 760, '#E6E3F7', 12], [130, 630, '#98C1E9', 6], [250, 250, '#FED57D', 6], [110, 220, '#E6E3F7', 10]];
+async function checkCelebrate() {
+  const day = getDay(S.today);
+  if (day.celebratedAt || !S.routines.length) return;
+  const allRoutines = S.routines.every((r) => routineLog(r.id)?.result === 'done');
+  const steps = todaySteps().filter((s) => stepLog(s.id)?.result !== 'postpone');
+  const allSteps = steps.every((s) => { const l = stepLog(s.id); return l && l.result === 'progress' && l.pct === 100; });
+  if (!allRoutines || !allSteps) return;
+  S.ui.praise = null;
+  S.ui.celebrate = { r: S.routines.length, s: steps.length };
+  await saveDay(S.today, { ...day, celebratedAt: Date.now() });
+}
+function renderCelebrate() {
+  document.getElementById('celebrate')?.remove();
+  const c = S.ui.celebrate;
+  if (!c) return;
+  const el = document.createElement('div');
+  el.id = 'celebrate'; el.className = 'celebrate'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '오늘 완료 축하');
+  const W = Math.min(window.innerWidth, 560) / 390, H = window.innerHeight / 844;
+  const conf = CONFETTI.map(([x, y, col, s], i) => `<span class="cf" style="left:${Math.round(x * W)}px;top:${Math.round(y * H)}px;width:${s}px;height:${s}px;background:${col};animation-delay:${(i % 5) * 0.3}s"></span>`).join('');
+  el.innerHTML = `<div aria-hidden="true">${conf}</div><p class="badge">★ 오늘 완료 ★</p><div class="buddy">${BUDDY}</div>
+    <p class="big">오늘도 ${PRAISE}</p><p class="muted">${fmtLong(S.today)}</p>
+    <div class="chips2"><span style="background:var(--done)">루틴 ${c.r}/${c.r}</span>${c.s ? `<span style="background:var(--title)">할 일 ${c.s}/${c.s}</span>` : ''}</div>
+    <p class="hint">화면을 누르면 닫혀요</p>`;
+  el.addEventListener('click', () => { S.ui.celebrate = null; el.remove(); });
+  document.body.appendChild(el);
+}
+
 // ---------- 화면 공통 ----------
 function header(title, opts = {}) {
   const extra = opts.extra || '';
@@ -264,13 +294,12 @@ function stepBlock(step) {
     const r = S.ui.resist[step.id];
     const open = S.ui.open[step.id];
     let extra = '';
-    if (open === 'pct') extra = `<p class="label">얼마나 했어?</p><div class="grid4">${[25, 50, 75, 100].map((p) => `<button class="btn big" data-act="step-pct" data-id="${step.id}" data-v="${p}">${p}%</button>`).join('')}</div>`;
     if (open === 'postpone') {
       const to = S.ui.postponeTo[step.id] || addDays(S.today, 1);
       extra = `<div class="field"><label for="pp-${step.id}">언제 할까?</label><input type="date" id="pp-${step.id}" data-input="postpone" data-id="${step.id}" value="${to}" min="${addDays(S.today, 1)}"></div><button class="btn st-later big wide" data-act="step-postpone" data-id="${step.id}">이 날로 옮기기</button>`;
     }
     body = `<div class="resist"><p>하기 싫은 정도</p><div class="grid5">${[1, 2, 3, 4, 5].map((n) => `<button class="btn ${r === n ? 'dark' : ''}" data-act="resist" data-id="${step.id}" data-v="${n}" aria-pressed="${r === n}">${n}</button>`).join('')}</div></div>
-      <div class="grid3"><button class="btn big ${open === 'pct' ? 'st-done' : ''}" data-act="step-open" data-id="${step.id}" data-v="pct">완료</button><button class="btn big" data-act="step-ten" data-id="${step.id}">10초만 해보자</button><button class="btn big ${open === 'postpone' ? 'st-later' : ''}" data-act="step-open" data-id="${step.id}" data-v="postpone">다음에</button></div>${extra}`;
+      <div class="grid3"><button class="btn big" data-act="step-done" data-id="${step.id}">완료</button><button class="btn big" data-act="step-ten" data-id="${step.id}">10초만 해보자</button><button class="btn big ${open === 'postpone' ? 'st-later' : ''}" data-act="step-open" data-id="${step.id}" data-v="postpone">다음에</button></div>${extra}`;
   }
   return `<div class="task"><p class="meta">${meta}</p><p class="title">${esc(step.name)}</p>${body}</div>`;
 }
@@ -394,6 +423,7 @@ function render() {
   else if (S.tab === 'action') renderAction();
   else if (S.tab === 'close') renderClose();
   afterRender();
+  renderCelebrate();
 }
 
 // ---------- 이벤트 ----------
@@ -421,7 +451,7 @@ document.addEventListener('click', async (e) => {
       S.areas = S.areas.filter((a) => a !== v); await DB.setKV('areas', S.areas); S.ui.confirm = null;
       break;
     }
-    case 'routine': await setRoutine(id, v); break;
+    case 'routine': await setRoutine(id, v); await checkCelebrate(); break;
     case 'routine-add': {
       const name = document.getElementById('rt-new').value.trim();
       if (!name) { toast('루틴 이름을 적어 주세요'); return; }
@@ -449,9 +479,9 @@ document.addEventListener('click', async (e) => {
     case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체를 기록했어요'); break;
     case 'resist': S.ui.resist[id] = S.ui.resist[id] === Number(v) ? undefined : Number(v); break;
     case 'step-open': S.ui.open[id] = S.ui.open[id] === v ? null : v; break;
-    case 'step-pct': await logStep(id, { result: 'progress', pct: Number(v), continued: false }); break;
+    case 'step-done': await logStep(id, { result: 'progress', pct: 100, continued: false }); await checkCelebrate(); break;
     case 'step-ten': await logStep(id, { result: 'ten' }); break;
-    case 'step-cont': await logStep(id, { result: 'progress', pct: Number(v), continued: true }); break;
+    case 'step-cont': await logStep(id, { result: 'progress', pct: Number(v), continued: true }); await checkCelebrate(); break;
     case 'step-postpone': {
       const step = S.steps.find((s) => s.id === id);
       const to = S.ui.postponeTo[id] || addDays(S.today, 1);
