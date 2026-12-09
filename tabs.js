@@ -1,6 +1,7 @@
 // 일기 · 행동 · 마감 탭 (v0.2)
 const DURATIONS = ['몇 분', '1시간 이내', '하루종일'];
 const DEFAULT_REWARDS = ['인센스 피우며 노래 듣기', '화이트 와인 사서 마시기'];
+const DEFAULT_KEYWORDS = [['SNS', ['인스타', '유튜브', '틱톡', '스레드', '트위터']], ['집안일', ['빨래', '설거지', '청소', '장보기', '세탁기', '분리수거']], ['과제', ['과제', '레포트', '발표', '공부', '세미나']], ['운동', ['산책', '운동', '요가', '헬스', '스트레칭']]];
 
 async function loadExtra() {
   S.memos = await DB.all('memos');
@@ -10,7 +11,22 @@ async function loadExtra() {
   S.rewards = await DB.getKV('rewards', null);
   if (!S.rewards) { S.rewards = DEFAULT_REWARDS.map((name) => ({ id: uid(), name })); await DB.setKV('rewards', S.rewards); }
   S.rewardBox = await DB.getKV('rewardBox', []);
+  S.keywords = await DB.getKV('keywords', null);
+  if (!S.keywords) { S.keywords = DEFAULT_KEYWORDS.map(([tag, words]) => ({ id: uid(), tag, words })); await DB.setKV('keywords', S.keywords); }
 }
+// ---------- 키워드 사전 ----------
+function matchTags(text) {
+  const low = (text || '').toLowerCase();
+  return S.keywords.filter((k) => k.words.some((w) => w && low.includes(w.toLowerCase()))).map((k) => k.tag);
+}
+const tagChips = (tags) => (tags && tags.length ? ` ${tags.map((g) => `<span class="ktag">#${esc(g)}</span>`).join(' ')}` : '');
+function tagPreviewHtml(text, offKey) {
+  const tags = matchTags(text);
+  if (!tags.length) return '';
+  const off = S.ui.tagOff[offKey] || [];
+  return `<p class="muted" style="font-size:11px">붙을 태그 · 눌러서 빼기</p><div class="chips">${tags.map((g) => `<button class="btn ${off.includes(g) ? '' : 'st-try'}" data-act="tag-toggle" data-id="${offKey}" data-v="${esc(g)}" aria-pressed="${!off.includes(g)}">#${esc(g)}</button>`).join('')}</div>`;
+}
+const keptTags = (text, offKey) => { const off = S.ui.tagOff[offKey] || []; return matchTags(text).filter((g) => !off.includes(g)); };
 const getDay = (date) => S.days[date] || { facts: [], factsDone: false, reward: null };
 async function saveDay(date, day) { S.days[date] = day; await DB.setKV(`day:${date}`, day); }
 const memosOn = (date) => S.memos.filter((m) => m.date === date).sort((a, b) => b.ts - a.ts);
@@ -80,6 +96,7 @@ function renderAction() {
   html += `<section class="card" style="border-color:var(--ink)">
     <div class="toggle"><button class="${type === 'did' ? 'on' : ''}" data-act="act-type" data-v="did" aria-pressed="${type === 'did'}">했어</button><button class="${type === 'avoid' ? 'on' : ''}" data-act="act-type" data-v="avoid" aria-pressed="${type === 'avoid'}">하기 싫었어</button></div>
     <div style="display:flex;gap:8px"><label for="act" class="sr">${type === 'did' ? '무엇을 했나요' : '무엇이 하기 싫었나요'}</label><input id="act" class="line-input" placeholder="${type === 'did' ? '산책 15분' : '설거지'}" autocomplete="off" value="${esc(S.ui.actDraft || '')}"><button class="btn primary" style="min-height:44px;padding:0 16px" data-act="act-add">추가</button></div>
+    <div id="tagPreview">${tagPreviewHtml(S.ui.actDraft || '', 'act')}</div>
     ${recent.length ? `<div class="chips">${recent.map((t) => `<button class="btn" data-act="act-chip" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</section>`;
   const roots = today.filter((a) => !a.parentId).sort((a, b) => b.ts - a.ts);
   html += `<section class="card" style="gap:0;padding:6px 16px">`;
@@ -87,10 +104,10 @@ function renderAction() {
   for (const a of roots) {
     const kids = today.filter((k) => k.parentId === a.id).sort((x, y) => x.ts - y.ts);
     html += `<div class="act-item">${actRow(a)}`;
-    for (const k of kids) html += `<div class="act-row kid"><span class="time"></span><span class="sq" style="background:transparent;border-color:transparent"></span><button class="act-text" data-act="act-open" data-id="${k.id}">↳ ${esc(k.text)}${k.duration ? ` · <b style="color:var(--warn-ink)">${esc(k.duration)}</b>` : ''}</button></div>${actTools(k)}`;
+    for (const k of kids) html += `<div class="act-row kid"><span class="time"></span><span class="sq" style="background:transparent;border-color:transparent"></span><button class="act-text" data-act="act-open" data-id="${k.id}">↳ ${esc(k.text)}${k.duration ? ` · <b style="color:var(--warn-ink)">${esc(k.duration)}</b>` : ''}${tagChips(k.tags)}</button></div>${actTools(k)}`;
     if (a.type === 'avoid') {
       if (S.ui.followFor === a.id) {
-        html += `<div class="follow"><label for="fu" class="sr">이어서 한 것</label><input id="fu" class="line-input" placeholder="~했다" autocomplete="off" value="${esc(S.ui.followDraft || '')}">
+        html += `<div class="follow"><label for="fu" class="sr">이어서 한 것</label><input id="fu" class="line-input" placeholder="~했다" autocomplete="off" value="${esc(S.ui.followDraft || '')}"><div id="tagPreviewFu">${tagPreviewHtml(S.ui.followDraft || '', 'fu')}</div>
           <div class="chips">${DURATIONS.map((d) => `<button class="btn ${S.ui.followDur === d ? 'dark' : ''}" data-act="follow-dur" data-v="${d}" aria-pressed="${S.ui.followDur === d}">${d}</button>`).join('')}</div>
           <div class="grid2"><button class="btn big" data-act="follow-cancel">취소</button><button class="btn primary big" data-act="follow-add" data-id="${a.id}">추가</button></div></div>`;
       } else {
@@ -103,12 +120,13 @@ function renderAction() {
   $view.innerHTML = html;
 }
 function actRow(a) {
-  return `<div class="act-row"><span class="time">${hhmm(a.ts)}</span><span class="sq" style="background:${a.type === 'did' ? 'var(--title)' : 'var(--warn-btn)'}"></span><button class="act-text" data-act="act-open" data-id="${a.id}">${esc(a.text)}</button></div>${actTools(a)}`;
+  return `<div class="act-row"><span class="time">${hhmm(a.ts)}</span><span class="sq" style="background:${a.type === 'did' ? 'var(--title)' : 'var(--warn-btn)'}"></span><button class="act-text" data-act="act-open" data-id="${a.id}">${esc(a.text)}${tagChips(a.tags)}</button></div>${actTools(a)}`;
 }
 function actTools(a) {
   if (S.ui.actOpen !== a.id) return '';
   const ck = `act:${a.id}`;
-  return `<div style="display:flex;justify-content:flex-end;gap:4px;padding-bottom:6px"><button class="link" style="color:#8A4A12" data-act="act-del" data-id="${a.id}">${S.ui.confirm === ck ? '정말 삭제' : '삭제'}</button></div>`;
+  const tags = (a.tags || []).map((g) => `<button class="btn" data-act="tag-remove" data-id="${a.id}" data-v="${esc(g)}" aria-label="#${esc(g)} 태그 빼기">#${esc(g)} ×</button>`).join('');
+  return `<div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:4px;padding-bottom:6px">${tags}<button class="link" style="color:#8A4A12" data-act="act-del" data-id="${a.id}">${S.ui.confirm === ck ? '정말 삭제' : '삭제'}</button></div>`;
 }
 
 // ---------- 마감 ----------
@@ -233,13 +251,21 @@ async function handleTabsAct(act, id, v) {
     case 'close-today': S.closeDate = null; S.closeStep = 1; S.ui.picks = []; return true;
 
     case 'act-type': S.ui.actType = v; S.ui.actDraft = document.getElementById('act')?.value || ''; return true;
-    case 'act-chip': S.ui.actDraft = v; return true;
+    case 'act-chip': S.ui.actDraft = v; S.ui.tagOff.act = []; return true;
+    case 'tag-toggle': {
+      const off = S.ui.tagOff[id] || [];
+      S.ui.tagOff[id] = off.includes(v) ? off.filter((x) => x !== v) : off.concat(v);
+      if (id === 'act') S.ui.actDraft = document.getElementById('act')?.value || '';
+      if (id === 'fu') S.ui.followDraft = document.getElementById('fu')?.value || '';
+      return true;
+    }
+    case 'tag-remove': { const l = S.logs.find((x) => x.id === id); if (l) await putLog({ ...l, tags: (l.tags || []).filter((g) => g !== v) }); return true; }
     case 'act-add': {
       const text = document.getElementById('act').value.trim();
       if (!text) { toast('한 줄로 적어 주세요'); return true; }
       const now = Date.now();
-      await putLog({ id: `a:${uid()}`, date: dayStr(new Date(now)), ts: now, kind: 'action', type: S.ui.actType || 'did', text });
-      S.ui.actDraft = ''; return true;
+      await putLog({ id: `a:${uid()}`, date: dayStr(new Date(now)), ts: now, kind: 'action', type: S.ui.actType || 'did', text, tags: keptTags(text, 'act') });
+      S.ui.actDraft = ''; S.ui.tagOff.act = []; return true;
     }
     case 'act-open': S.ui.actOpen = S.ui.actOpen === id ? null : id; return true;
     case 'act-del': {
@@ -247,15 +273,15 @@ async function handleTabsAct(act, id, v) {
       for (const k of S.logs.filter((l) => l.parentId === id)) await delLog(k.id);
       await delLog(id); S.ui.confirm = null; S.ui.actOpen = null; return true;
     }
-    case 'follow-open': S.ui.followFor = id; S.ui.followDur = null; S.ui.followDraft = ''; return true;
+    case 'follow-open': S.ui.followFor = id; S.ui.followDur = null; S.ui.followDraft = ''; S.ui.tagOff.fu = []; return true;
     case 'follow-cancel': S.ui.followFor = null; return true;
     case 'follow-dur': S.ui.followDur = S.ui.followDur === v ? null : v; S.ui.followDraft = document.getElementById('fu')?.value || ''; return true;
     case 'follow-add': {
       const text = document.getElementById('fu').value.trim();
       if (!text) { toast('이어서 한 것을 적어 주세요'); return true; }
       const parent = S.logs.find((l) => l.id === id);
-      await putLog({ id: `a:${uid()}`, date: parent.date, ts: Date.now(), kind: 'action', type: 'did', text, parentId: id, duration: S.ui.followDur || null });
-      S.ui.followFor = null; S.ui.followDur = null; S.ui.followDraft = ''; return true;
+      await putLog({ id: `a:${uid()}`, date: parent.date, ts: Date.now(), kind: 'action', type: 'did', text, parentId: id, duration: S.ui.followDur || null, tags: keptTags(text, 'fu') });
+      S.ui.followFor = null; S.ui.followDur = null; S.ui.followDraft = ''; S.ui.tagOff.fu = []; return true;
     }
 
     case 'close-step': S.closeStep = Number(v); window.scrollTo(0, 0); return true;
@@ -317,6 +343,10 @@ async function handleTabsChange(el) {
   }
   return false;
 }
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'act') { S.ui.actDraft = e.target.value; const p = document.getElementById('tagPreview'); if (p) p.innerHTML = tagPreviewHtml(e.target.value, 'act'); }
+  if (e.target.id === 'fu') { S.ui.followDraft = e.target.value; const p = document.getElementById('tagPreviewFu'); if (p) p.innerHTML = tagPreviewHtml(e.target.value, 'fu'); }
+});
 function afterRender() {
   if (S.ui.focusFact) { S.ui.focusFact = false; const ins = document.querySelectorAll('[data-input=fact]'); if (ins.length) ins[ins.length - 1].focus(); }
 }

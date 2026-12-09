@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.3.2';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -15,10 +15,10 @@ const REMINDER_PLAN = '미리알림';
 
 const S = {
   tab: 'journal', view: null, today: '', closeDate: null, closeStep: 1,
-  plans: [], steps: [], logs: [], memos: [], days: {}, rewards: [], rewardBox: [], areas: [], routines: [],
+  plans: [], steps: [], logs: [], memos: [], days: {}, rewards: [], rewardBox: [], areas: [], routines: [], keywords: [],
   towel: { count: 0, limit: 3, changes: [] },
   lastBackup: null, firstUse: null, persisted: null,
-  ui: { resist: {}, open: {}, postponeTo: {}, confirm: null, addStep: null, praise: null, rem: null }
+  ui: { resist: {}, open: {}, postponeTo: {}, confirm: null, addStep: null, praise: null, rem: null, tagOff: {} }
 };
 
 // ---------- 날짜 ----------
@@ -246,10 +246,10 @@ function renderCelebrate() {
   el.id = 'celebrate'; el.className = 'celebrate'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '오늘 완료 축하');
   const W = Math.min(window.innerWidth, 560) / 390, H = window.innerHeight / 844;
   const conf = CONFETTI.map(([x, y, col, s], i) => `<span class="cf" style="left:${Math.round(x * W)}px;top:${Math.round(y * H)}px;width:${s}px;height:${s}px;background:${col};animation-delay:${(i % 5) * 0.3}s"></span>`).join('');
-  el.innerHTML = `<div aria-hidden="true">${conf}</div><p class="badge">★ 오늘 완료 ★</p><div class="buddy">${BUDDY}</div>
-    <p class="big">오늘도 ${PRAISE}</p><p class="muted">${fmtLong(S.today)}</p>
-    <div class="chips2"><span style="background:var(--done)">루틴 ${c.r}/${c.r}</span>${c.s ? `<span style="background:var(--title)">할 일 ${c.s}/${c.s}</span>` : ''}</div>
-    <p class="hint">화면을 누르면 닫혀요</p>`;
+  el.innerHTML = `<div aria-hidden="true">${conf}</div><p class="badge">★ 오늘 할 일 끝 ★</p><div class="buddy">${BUDDY}</div>
+    <p class="big">너무 잘했어 !!</p><p class="muted">${fmtLong(S.today)}</p>
+    <div class="chips2"><span style="background:var(--done)">루틴 ${c.r}/${c.r}</span>${c.s ? `<span style="background:#B6DAFC">할 일 ${c.s}/${c.s}</span>` : ''}</div>
+    <p class="hint">화면을 누르면 닫혀</p>`;
   el.addEventListener('click', () => { S.ui.celebrate = null; el.remove(); });
   document.body.appendChild(el);
 }
@@ -394,6 +394,15 @@ function renderSettings() {
   });
   html += `<div style="display:flex;gap:6px"><label for="rt-new" class="sr">새 루틴</label><input id="rt-new" class="line-input" placeholder="새 루틴 (예: 물 한 컵)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="routine-add">추가</button></div>
     <p class="muted">'수건'을 켠 루틴을 완료하면 수건 횟수가 올라가요. 지운 루틴의 지난 기록은 남아 있어요.</p></section>`;
+  html += `<section class="card"><div class="card-head"><h2>키워드 사전</h2></div>
+    <p class="muted">행동 탭에 쓴 문장에 아래 단어가 들어 있으면 태그가 자동으로 붙어요. 단어는 쉼표(,)로 나눠 적어요.</p>`;
+  for (const k of S.keywords) {
+    const ck = `kw:${k.id}`;
+    html += `<div class="plan" style="padding:8px 0"><div style="display:flex;gap:5px;align-items:center"><span style="font-weight:700">#</span><label for="kt-${k.id}" class="sr">태그 이름</label><input id="kt-${k.id}" class="line-input" style="min-height:38px" data-input="kw-tag" data-id="${k.id}" value="${esc(k.tag)}"><button class="btn" style="min-height:38px;color:#8A4A12" data-act="kw-del" data-id="${k.id}">${S.ui.confirm === ck ? '정말' : '삭제'}</button></div>
+      <label for="kw-${k.id}" class="sr">#${esc(k.tag)} 단어</label><input id="kw-${k.id}" class="line-input" style="min-height:38px" data-input="kw-words" data-id="${k.id}" value="${esc(k.words.join(', '))}"></div>`;
+  }
+  html += `<div class="fields2"><div class="field"><label for="kw-new-tag">새 태그</label><input id="kw-new-tag" placeholder="예: 영상" autocomplete="off"></div><div class="field"><label for="kw-new-words">단어</label><input id="kw-new-words" placeholder="넷플릭스, 드라마" autocomplete="off"></div></div>
+    <button class="btn primary big wide" data-act="kw-add">태그 추가</button></section>`;
   html += `<section class="card"><div class="card-head"><h2>수건</h2></div>
     <div class="field"><label for="towel-limit">교체 기준 (횟수)</label><select id="towel-limit" data-input="towel-limit">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${n === S.towel.limit ? 'selected' : ''}>${n}회</option>`).join('')}</select></div>
     <p class="muted">교체 기록: ${S.towel.changes.length ? S.towel.changes.slice(-5).map(fmtShort).join(' · ') : '없음'}</p></section>`;
@@ -427,7 +436,7 @@ function render() {
 }
 
 // ---------- 이벤트 ----------
-const CONFIRM_ACTS = ['del-plan', 'del-step', 'import', 'memo-del', 'act-del', 'reward-del', 'area-del', 'routine-del'];
+const CONFIRM_ACTS = ['del-plan', 'del-step', 'import', 'memo-del', 'act-del', 'reward-del', 'area-del', 'routine-del', 'kw-del'];
 document.addEventListener('click', async (e) => {
   const tab = e.target.closest('.tab');
   if (tab) {
@@ -474,6 +483,18 @@ document.addEventListener('click', async (e) => {
     case 'routine-del': {
       if (S.ui.confirm !== `routine:${id}`) { S.ui.confirm = `routine:${id}`; break; }
       S.routines = S.routines.filter((r) => r.id !== id); await saveRoutines(); S.ui.confirm = null;
+      break;
+    }
+    case 'kw-add': {
+      const tag = document.getElementById('kw-new-tag').value.trim().replace(/^#/, '');
+      const words = document.getElementById('kw-new-words').value.split(',').map((w) => w.trim()).filter(Boolean);
+      if (!tag || !words.length) { toast('태그 이름과 단어를 적어 주세요'); return; }
+      S.keywords.push({ id: uid(), tag, words }); await DB.setKV('keywords', S.keywords); toast(`#${tag} 태그를 추가했어요`);
+      break;
+    }
+    case 'kw-del': {
+      if (S.ui.confirm !== `kw:${id}`) { S.ui.confirm = `kw:${id}`; break; }
+      S.keywords = S.keywords.filter((k) => k.id !== id); await DB.setKV('keywords', S.keywords); S.ui.confirm = null;
       break;
     }
     case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체를 기록했어요'); break;
@@ -556,6 +577,14 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'importFile' && el.files[0]) { await importBackup(el.files[0]); el.value = ''; return; }
   if (el.dataset.input === 'postpone') { S.ui.postponeTo[el.dataset.id] = el.value; }
   if (el.dataset.input === 'towel-limit') { S.towel.limit = Number(el.value); await saveTowel(); toast('수건 교체 기준을 바꿨어요'); }
+  if (el.dataset.input === 'kw-tag' || el.dataset.input === 'kw-words') {
+    const k = S.keywords.find((x) => x.id === el.dataset.id);
+    if (k) {
+      if (el.dataset.input === 'kw-tag') { const t = el.value.trim().replace(/^#/, ''); if (t) k.tag = t; else el.value = k.tag; }
+      else k.words = el.value.split(',').map((w) => w.trim()).filter(Boolean);
+      await DB.setKV('keywords', S.keywords); toast('키워드 사전을 저장했어요');
+    }
+  }
   if (el.dataset.input === 'routine-name') {
     const r = S.routines.find((x) => x.id === el.dataset.id); const name = el.value.trim();
     if (r && name) { r.name = name; await saveRoutines(); toast('루틴 이름을 바꿨어요'); } else if (r) el.value = r.name;
