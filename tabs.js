@@ -51,7 +51,7 @@ function renderJournal() {
     <textarea id="memo" class="memo-input" rows="3" placeholder="판단 없이, 생각나는 대로">${esc(S.ui.memoDraft || '')}</textarea>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="muted">시간 자동으로 저장됨</p><button class="btn primary big" data-act="memo-save" style="padding:0 20px">기록</button></div></section>`;
   html += `<section style="display:flex;flex-direction:column;gap:8px"><div class="card-head"><h2 style="margin:0;font-size:15px">오늘 · ${parseDay(S.today).getMonth() + 1}월 ${parseDay(S.today).getDate()}일</h2><p class="muted">메모 ${list.length}</p></div>`;
-  html += list.length ? list.map(memoCard).join('') : `<p class="empty" style="background:var(--panel);border:2px solid var(--line)">아직 메모가 없어요.</p>`;
+  html += list.length ? list.map(memoCard).join('') : `<p class="empty" style="background:var(--panel);border:2px solid var(--line)">아직 메모가 없어.</p>`;
   html += `</section>`;
   const dates = [...new Set(S.memos.map((m) => m.date))].filter((d) => d !== S.today).sort().reverse();
   if (dates.length) {
@@ -95,12 +95,12 @@ function renderAction() {
   const recent = [...new Set(all.filter((a) => a.type === type && !a.parentId).sort((a, b) => b.ts - a.ts).map((a) => a.text))].slice(0, 6);
   html += `<section class="card" style="border-color:var(--ink)">
     <div class="toggle"><button class="${type === 'did' ? 'on' : ''}" data-act="act-type" data-v="did" aria-pressed="${type === 'did'}">했어</button><button class="${type === 'avoid' ? 'on' : ''}" data-act="act-type" data-v="avoid" aria-pressed="${type === 'avoid'}">하기 싫었어</button></div>
-    <div style="display:flex;gap:8px"><label for="act" class="sr">${type === 'did' ? '무엇을 했나요' : '무엇이 하기 싫었나요'}</label><input id="act" class="line-input" placeholder="${type === 'did' ? '산책 15분' : '설거지'}" autocomplete="off" value="${esc(S.ui.actDraft || '')}"><button class="btn primary" style="min-height:44px;padding:0 16px" data-act="act-add">추가</button></div>
+    <div style="display:flex;gap:8px"><label for="act" class="sr">${type === 'did' ? '뭐 했어?' : '뭐가 하기 싫었어?'}</label><input id="act" class="line-input" placeholder="${type === 'did' ? '산책 15분' : '설거지'}" autocomplete="off" value="${esc(S.ui.actDraft || '')}"><button class="btn primary" style="min-height:44px;padding:0 16px" data-act="act-add">추가</button></div>
     <div id="tagPreview">${tagPreviewHtml(S.ui.actDraft || '', 'act')}</div>
     ${recent.length ? `<div class="chips">${recent.map((t) => `<button class="btn" data-act="act-chip" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</section>`;
   const roots = today.filter((a) => !a.parentId).sort((a, b) => b.ts - a.ts);
   html += `<section class="card" style="gap:0;padding:6px 16px">`;
-  if (!roots.length) html += `<p class="empty">오늘 기록한 행동이 없어요.</p>`;
+  if (!roots.length) html += `<p class="empty">오늘 기록한 행동이 없어.</p>`;
   for (const a of roots) {
     const kids = today.filter((k) => k.parentId === a.id).sort((x, y) => x.ts - y.ts);
     html += `<div class="act-item">${actRow(a)}`;
@@ -151,19 +151,19 @@ function renderCloseMemo(date, title) {
   const picks = S.ui.picks || [];
   let html = title + stepper(1);
   html += `<section class="card"><div class="card-head"><h2>${isTodayLabel(date)} 메모 ${list.length}</h2><p class="muted">문장을 눌러 고르기</p></div>`;
-  if (!list.length) html += `<p class="empty">이 날 쓴 메모가 없어요.</p>`;
+  if (!list.length) html += `<p class="empty">이 날 쓴 메모가 없어.</p>`;
   for (const m of list) {
     const ss = sentences(m.text);
     html += `<div style="display:flex;gap:10px"><span class="muted" style="width:38px;flex:none;font-weight:700;color:var(--time);padding-top:3px">${hhmm(m.ts)}</span><p style="margin:0;font-size:14px;line-height:1.8">${ss.map((s, i) => `<button class="sent ${picks.includes(`${m.id}:${i}`) ? 'on' : ''}" aria-pressed="${picks.includes(`${m.id}:${i}`)}" data-act="pick" data-id="${m.id}" data-v="${i}">${esc(s)}</button>`).join(' ')}</p></div>`;
   }
-  if (list.length) html += `<div class="pickbar"><p>${picks.length ? `${picks.length}개 문장 선택됨` : '문장을 여러 개 골라도 돼요'}</p><button class="btn" data-act="pick-add" ${picks.length ? '' : 'disabled'}>데이터${picks.length ? ' ' + picks.length : ''}</button></div>`;
+  if (list.length) html += `<div class="pickbar"><p>${picks.length ? `${picks.length}개 문장 선택됨` : '문장 여러 개 골라도 돼'}</p><button class="btn" data-act="pick-add" ${picks.length ? '' : 'disabled'}>데이터${picks.length ? ' ' + picks.length : ''}</button></div>`;
   html += `</section>`;
   html += `<section class="card"><div class="card-head"><h2>오늘의 관찰 정리</h2><p class="muted">선택 · 1–3개</p></div>`;
-  if (!day.facts.length) html += `<p class="muted">아직 정리한 문장이 없어요.</p>`;
+  if (!day.facts.length) html += `<p class="muted">아직 정리한 문장이 없어.</p>`;
   day.facts.forEach((f, i) => {
     html += `<div style="display:flex;gap:6px;align-items:center"><label for="fact-${f.id}" class="sr">관찰 정리 ${i + 1}</label><input id="fact-${f.id}" class="line-input" data-input="fact" data-id="${f.id}" value="${esc(f.text)}"><button class="link" style="color:var(--quiet)" data-act="fact-del" data-id="${f.id}" aria-label="삭제">삭제</button></div>`;
   });
-  html += `<button class="link" style="align-self:flex-start" data-act="fact-new">+ 직접 쓰기</button><p class="muted">해석은 빼고 한 일과 느낀 것만 남겨요</p></section>`;
+  html += `<button class="link" style="align-self:flex-start" data-act="fact-new">+ 직접 쓰기</button><p class="muted">해석은 빼고 한 일이랑 느낀 것만 남겨</p></section>`;
   html += `<div class="grid2"><button class="btn big" data-act="close-next" data-v="skip">건너뛰기</button><button class="btn primary big" data-act="close-next">다음: 계획 결과</button></div>`;
   $view.innerHTML = html;
 }
@@ -200,7 +200,7 @@ function renderCloseResult(date, title) {
     const r = day.reward;
     html += `<div class="result"><span>${r.choice === 'give' ? `<b>${esc(r.name)}</b>${r.boxed ? ' · 보상함에 넣음' : ' · 받음'}` : '<b>수고많았어</b> · 오늘은 넘어감'}</span><button class="link" data-act="reward-undo">취소</button></div>`;
   } else if (S.ui.rewardMode === 'give') {
-    html += `<p class="muted">무엇을 받을까요?</p><div style="display:flex;flex-direction:column;gap:6px">`;
+    html += `<p class="muted">뭐 받을까?</p><div style="display:flex;flex-direction:column;gap:6px">`;
     html += S.rewards.map((r) => `<button class="choice ${S.ui.rewardPick === r.id ? 'on' : ''}" data-act="reward-pick" data-id="${r.id}" aria-pressed="${S.ui.rewardPick === r.id}"><span>${esc(r.name)}</span><span class="muted">${S.ui.rewardPick === r.id ? '선택됨' : ''}</span></button>`).join('');
     html += S.ui.rewardAdd
       ? `<div style="display:flex;gap:6px"><label for="rw-new" class="sr">새 보상</label><input id="rw-new" class="line-input" placeholder="새 보상" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="reward-add">추가</button></div>`
@@ -226,7 +226,7 @@ async function handleTabsAct(act, id, v) {
     case 'memo-save': {
       const el = document.getElementById('memo');
       const text = el.value.trim();
-      if (!text) { toast('메모를 적어 주세요'); return true; }
+      if (!text) { toast('메모를 적어 줘'); return true; }
       const now = Date.now();
       const m = { id: uid(), date: dayStr(new Date(now)), ts: now, text };
       S.memos.push(m); await DB.put('memos', m); S.ui.memoDraft = '';
@@ -262,7 +262,7 @@ async function handleTabsAct(act, id, v) {
     case 'tag-remove': { const l = S.logs.find((x) => x.id === id); if (l) await putLog({ ...l, tags: (l.tags || []).filter((g) => g !== v) }); return true; }
     case 'act-add': {
       const text = document.getElementById('act').value.trim();
-      if (!text) { toast('한 줄로 적어 주세요'); return true; }
+      if (!text) { toast('한 줄로 적어 줘'); return true; }
       const now = Date.now();
       await putLog({ id: `a:${uid()}`, date: dayStr(new Date(now)), ts: now, kind: 'action', type: S.ui.actType || 'did', text, tags: keptTags(text, 'act') });
       S.ui.actDraft = ''; S.ui.tagOff.act = []; return true;
@@ -278,7 +278,7 @@ async function handleTabsAct(act, id, v) {
     case 'follow-dur': S.ui.followDur = S.ui.followDur === v ? null : v; S.ui.followDraft = document.getElementById('fu')?.value || ''; return true;
     case 'follow-add': {
       const text = document.getElementById('fu').value.trim();
-      if (!text) { toast('이어서 한 것을 적어 주세요'); return true; }
+      if (!text) { toast('이어서 한 걸 적어 줘'); return true; }
       const parent = S.logs.find((l) => l.id === id);
       await putLog({ id: `a:${uid()}`, date: parent.date, ts: Date.now(), kind: 'action', type: 'did', text, parentId: id, duration: S.ui.followDur || null, tags: keptTags(text, 'fu') });
       S.ui.followFor = null; S.ui.followDur = null; S.ui.followDraft = ''; S.ui.tagOff.fu = []; return true;
@@ -319,7 +319,7 @@ async function handleTabsAct(act, id, v) {
       S.rewardBox.push({ id: boxId, rewardId: r.id, name: r.name, earnedDate: date, usedDate: boxed ? null : S.today });
       await DB.setKV('rewardBox', S.rewardBox);
       await saveDay(date, { ...getDay(date), reward: { choice: 'give', rewardId: r.id, name: r.name, boxId, boxed }, closedAt: Date.now() });
-      S.ui.rewardMode = null; toast(boxed ? '보상함에 넣었어요' : '보상을 받았어요'); return true;
+      S.ui.rewardMode = null; toast(boxed ? '보상함에 넣었어' : '보상 받았어'); return true;
     }
     case 'reward-pass': { const date = S.closeDate || S.today; await saveDay(date, { ...getDay(date), reward: { choice: 'pass' }, closedAt: Date.now() }); toast('수고많았어'); return true; }
     case 'reward-undo': {
@@ -327,7 +327,7 @@ async function handleTabsAct(act, id, v) {
       if (day.reward?.boxId) { S.rewardBox = S.rewardBox.filter((b) => b.id !== day.reward.boxId); await DB.setKV('rewardBox', S.rewardBox); }
       await saveDay(date, { ...day, reward: null, closedAt: null }); return true;
     }
-    case 'box-use': { const b = S.rewardBox.find((x) => x.id === id); if (b) { b.usedDate = S.today; await DB.setKV('rewardBox', S.rewardBox); } toast('보상을 받았어요'); return true; }
+    case 'box-use': { const b = S.rewardBox.find((x) => x.id === id); if (b) { b.usedDate = S.today; await DB.setKV('rewardBox', S.rewardBox); } toast('보상 받았어'); return true; }
     case 'reward-del': {
       if (S.ui.confirm !== `rw:${id}`) { S.ui.confirm = `rw:${id}`; return true; }
       S.rewards = S.rewards.filter((r) => r.id !== id); await DB.setKV('rewards', S.rewards); S.ui.confirm = null; return true;

@@ -1,6 +1,6 @@
 // 오프라인용 캐시. 앱 파일만 저장하고, 기록 데이터는 다루지 않아요.
 // 인터넷이 느리거나 멈추면 3초 뒤 저장해 둔 파일로 열어요 (하얀 화면 방지).
-const CACHE = 'gwanchal-v0.3.7';
+const CACHE = 'gwanchal-v0.3.8';
 const FILES = ['./', 'index.html', 'styles.css', 'db.js', 'tabs.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'fonts/Galmuri11.woff2', 'fonts/Galmuri11-Bold.woff2'];
 const WAIT = 3000;
 

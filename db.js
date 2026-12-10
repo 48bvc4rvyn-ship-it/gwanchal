@@ -9,7 +9,7 @@ const DB = (() => {
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('저장소가 응답하지 않아요')), 6000);
+      const timer = setTimeout(() => reject(new Error('저장소가 응답이 없어')), 6000);
       const req = indexedDB.open(NAME, VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;

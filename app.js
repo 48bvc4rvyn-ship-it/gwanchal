@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.7';
+const APP_VERSION = '0.3.8';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -168,7 +168,7 @@ async function readReminders() {
   try { text = await navigator.clipboard.readText(); } catch (e) { text = ''; }
   const items = parseReminderText(text);
   S.ui.rem = { items: items.map((t) => ({ text: t, on: true })), manual: !items.length };
-  if (!items.length) toast('복사된 목록이 없어요. 직접 붙여 넣어 주세요');
+  if (!items.length) toast('복사된 목록이 없어. 직접 붙여 넣어 줘');
 }
 async function addReminders() {
   const picked = (S.ui.rem?.items || []).filter((i) => i.on).map((i) => i.text);
@@ -185,7 +185,7 @@ async function addReminders() {
     added++;
   }
   S.ui.rem = null;
-  toast(added ? `오늘 할 일에 ${added}개를 넣었어요` : '이미 들어 있는 할 일이에요');
+  toast(added ? `오늘 할 일에 ${added}개 넣었어` : '이미 들어 있는 할 일이야');
 }
 
 // ---------- 백업 ----------
@@ -205,10 +205,10 @@ async function exportBackup() {
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
     S.lastBackup = S.today; await DB.setKV('lastBackup', S.today);
-    toast('백업 파일을 만들었어요');
+    toast('백업 파일 만들었어');
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    toast('백업을 만들지 못했어요');
+    toast('백업을 못 만들었어');
   }
 }
 async function importBackup(file) {
@@ -217,8 +217,8 @@ async function importBackup(file) {
     if (json.app !== 'gwanchal' || !json.data) throw new Error('형식');
     await DB.restore(json.data);
     await load();
-    toast('백업을 불러왔어요');
-  } catch (e) { toast('이 파일은 불러올 수 없어요'); }
+    toast('백업 불러왔어');
+  } catch (e) { toast('이 파일은 못 불러와'); }
   render();
 }
 function needsBackup() {
@@ -310,7 +310,7 @@ function remindersCard() {
   if (!rem) return '';
   let html = `<section class="card"><div class="card-head"><h2>미리알림에서 가져오기</h2></div>`;
   if (rem.manual) {
-    html += `<p class="muted">단축어로 복사한 목록을 아래에 붙여 넣어 주세요. 한 줄에 하나씩이에요.</p>
+    html += `<p class="muted">단축어로 복사한 목록을 아래에 붙여 넣어 줘.</p>
       <label for="rem-paste" class="sr">미리알림 목록</label><textarea id="rem-paste" class="paste" placeholder="빨래 개기&#10;은행 서류 챙기기"></textarea>
       <div class="grid2"><button class="btn big" data-act="rem-cancel">취소</button><button class="btn primary big" data-act="rem-parse">목록 보기</button></div>`;
   } else {
@@ -333,14 +333,14 @@ function renderTodo() {
     html += `<div class="banner"><p><span class="bang">!</span> 수건 ${S.towel.count}/${S.towel.limit} · 다음 샤워 때 바꿔!!</p><button class="btn warn" data-act="towel-reset">교체 완료</button></div>`;
   }
   if (needsBackup()) {
-    html += `<div class="banner info"><p>마지막 백업 후 7일이 지났어요</p><button class="btn primary" data-act="export">백업하기</button></div>`;
+    html += `<div class="banner info"><p>마지막 백업 후 7일 지났어</p><button class="btn primary" data-act="export">백업하기</button></div>`;
   }
   html += `<p class="sec">∨ 루틴 (${rDone}/${S.routines.length})</p>`;
   if (praiseOn('routines')) html += praiseBox();
-  html += S.routines.length ? S.routines.map(routineRow).join('') : `<p class="empty">루틴이 없어요. 설정에서 추가할 수 있어요.</p>`;
+  html += S.routines.length ? S.routines.map(routineRow).join('') : `<p class="empty">루틴이 없어. 설정에서 추가할 수 있어.</p>`;
   html += `<p class="sec">∨ 오늘 할 일 (${sDone}/${steps.length})</p>`;
   html += remindersCard();
-  html += steps.length ? steps.map(stepBlock).join('') : `<p class="empty">오늘 할 일이 없어요.</p>`;
+  html += steps.length ? steps.map(stepBlock).join('') : `<p class="empty">오늘 할 일이 없음 !</p>`;
   html += `<div class="grid2"><button class="btn big" data-act="open-plans">할 일 관리</button><button class="btn big" data-act="rem-read">미리알림 가져오기</button></div>`;
   $view.innerHTML = html;
 }
@@ -355,7 +355,7 @@ function renderPlans() {
     <div class="field"><label for="np-deadline">마감일 (선택)</label><input type="date" id="np-deadline"></div></div>
     <button class="btn primary big wide" data-act="add-plan">만들기</button></section>`;
   html += `<section class="card"><div class="card-head"><h2>큰 할 일</h2><p class="muted">${plans.length}개 · ▲▼로 순서 바꾸기</p></div>`;
-  if (!plans.length) html += `<p class="empty">아직 큰 할 일이 없어요.</p>`;
+  if (!plans.length) html += `<p class="empty">아직 큰 할 일이 없어.</p>`;
   plans.forEach((p, idx) => {
     const steps = S.steps.filter((s) => s.planId === p.id).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
     const doneN = steps.filter((s) => s.status === 'done').length;
@@ -382,11 +382,11 @@ function renderPlans() {
 function renderSettings() {
   let html = subHeader('설정');
   html += `<section class="card"><div class="card-head"><h2>백업</h2></div>
-    <p class="muted">기록은 이 기기 안에만 저장돼요. 주 1회 백업 파일을 만들어 AirDrop으로 Mac에 옮겨 주세요. 저장할 때는 iCloud Drive가 아닌 '나의 iPhone'을 골라요.</p>
+    <p class="muted">기록은 이 기기 안에만 저장돼. 일주일에 한 번 백업 파일을 만들어서 AirDrop으로 Mac에 옮겨 줘. 저장할 땐 iCloud Drive 말고 '나의 iPhone'을 골라.</p>
     <p style="font-size:13px">마지막 백업: <b>${S.lastBackup ? fmtLong(S.lastBackup) : '아직 없음'}</b></p>
     <button class="btn primary big wide" data-act="export">백업 파일 만들기</button>
-    <button class="btn big wide" data-act="import">${S.ui.confirm === 'import' ? '지금 기록을 덮어써요 · 파일 고르기' : '백업 불러오기'}</button></section>`;
-  html += `<section class="card"><div class="card-head"><h2>루틴 관리</h2><p class="muted">이름은 고치면 바로 저장돼요</p></div>`;
+    <button class="btn big wide" data-act="import">${S.ui.confirm === 'import' ? '지금 기록 덮어쓰기 · 파일 고르기' : '백업 불러오기'}</button></section>`;
+  html += `<section class="card"><div class="card-head"><h2>루틴 관리</h2><p class="muted">이름은 고치면 바로 저장돼</p></div>`;
   S.routines.forEach((r, i) => {
     const ck = `routine:${r.id}`;
     html += `<div class="edit-row"><label for="rt-${r.id}" class="sr">루틴 이름</label><input id="rt-${r.id}" class="line-input" data-input="routine-name" data-id="${r.id}" value="${esc(r.name)}">
@@ -395,13 +395,13 @@ function renderSettings() {
       <button class="btn" style="color:#8A4A12" data-act="routine-del" data-id="${r.id}">${S.ui.confirm === ck ? '정말' : '삭제'}</button></div>`;
   });
   html += `<div style="display:flex;gap:6px"><label for="rt-new" class="sr">새 루틴</label><input id="rt-new" class="line-input" placeholder="새 루틴 (예: 물 한 컵)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="routine-add">추가</button></div>
-    <p class="muted">'수건'을 켠 루틴을 완료하면 수건 횟수가 올라가요. 지운 루틴의 지난 기록은 남아 있어요.</p></section>`;
+    <p class="muted">'수건'을 켠 루틴을 완료하면 수건 횟수가 올라가. 지운 루틴의 지난 기록은 남아 있어.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>축하 화면 그림</h2></div>
-    <p class="muted">하루 할 일을 다 끝냈을 때 나오는 그림이에요. 고른 사진은 이 iPhone 안에만 저장돼요. 흰 배경은 자동으로 지워져요.</p>
+    <p class="muted">하루 할 일을 다 끝냈을 때 나오는 그림이야. 고른 사진은 이 iPhone 안에만 저장돼. 흰 배경은 알아서 지워져.</p>
     <div style="display:flex;gap:10px;align-items:center"><div style="width:72px;height:72px;flex:none;border:2px solid var(--line);background:#FCECED;display:grid;place-items:center">${S.celebrateImg ? `<img src="${S.celebrateImg}" alt="" style="max-width:100%;max-height:100%">` : `<span style="width:60px;height:50px;display:block">${BUDDY}</span>`}</div>
     <div class="grid2" style="flex:1"><button class="btn big" data-act="img-pick">사진 고르기</button><button class="btn big" data-act="img-reset" ${S.celebrateImg ? '' : 'disabled'}>기본 개구리</button></div></div></section>`;
   html += `<section class="card"><div class="card-head"><h2>키워드 사전</h2></div>
-    <p class="muted">행동 탭에 쓴 문장에 아래 단어가 들어 있으면 태그가 자동으로 붙어요. 단어는 쉼표(,)로 나눠 적어요.</p>`;
+    <p class="muted">행동 탭에 쓴 문장에 아래 단어가 있으면 태그가 알아서 붙어. 단어는 쉼표(,)로 나눠서 적어줘.</p>`;
   for (const k of S.keywords) {
     const ck = `kw:${k.id}`;
     html += `<div class="plan" style="padding:8px 0"><div style="display:flex;gap:5px;align-items:center"><span style="font-weight:700">#</span><label for="kt-${k.id}" class="sr">태그 이름</label><input id="kt-${k.id}" class="line-input" style="min-height:38px" data-input="kw-tag" data-id="${k.id}" value="${esc(k.tag)}"><button class="btn" style="min-height:38px;color:#8A4A12" data-act="kw-del" data-id="${k.id}">${S.ui.confirm === ck ? '정말' : '삭제'}</button></div>
@@ -412,14 +412,14 @@ function renderSettings() {
   html += `<section class="card"><div class="card-head"><h2>수건</h2></div>
     <div class="field"><label for="towel-limit">교체 기준 (횟수)</label><select id="towel-limit" data-input="towel-limit">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${n === S.towel.limit ? 'selected' : ''}>${n}회</option>`).join('')}</select></div>
     <p class="muted">교체 기록: ${S.towel.changes.length ? S.towel.changes.slice(-5).map(fmtShort).join(' · ') : '없음'}</p></section>`;
-  html += `<section class="card"><div class="card-head"><h2>분야</h2></div><p class="muted">큰 할 일을 만들 때 고르는 분야예요. 지운 분야도 이미 만든 큰 할 일에는 그대로 남아요.</p>
+  html += `<section class="card"><div class="card-head"><h2>분야</h2></div><p class="muted">큰 할 일을 만들 때 고르는 분야야. 지운 분야도 이미 만든 큰 할 일에는 그대로 남아.</p>
     ${S.areas.map((a) => `<div class="res-row"><span>${esc(a)}</span><button class="link" style="color:var(--quiet)" data-act="area-del" data-v="${esc(a)}">${S.ui.confirm === `area:${a}` ? '정말 삭제' : '삭제'}</button></div>`).join('')}
     <div style="display:flex;gap:6px"><label for="area-new" class="sr">새 분야</label><input id="area-new" class="line-input" placeholder="새 분야 (예: 행정, 여행)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="area-add">추가</button></div></section>`;
   html += `<section class="card"><div class="card-head"><h2>보상 목록</h2></div>
-    ${S.rewards.map((r) => `<div class="res-row"><span>${esc(r.name)}</span><button class="link" style="color:var(--quiet)" data-act="reward-del" data-id="${r.id}">${S.ui.confirm === `rw:${r.id}` ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p class="muted">보상이 없어요.</p>'}
-    <p class="muted">새 보상은 마감 탭의 '+ 보상 추가'에서 넣을 수 있어요.</p></section>`;
+    ${S.rewards.map((r) => `<div class="res-row"><span>${esc(r.name)}</span><button class="link" style="color:var(--quiet)" data-act="reward-del" data-id="${r.id}">${S.ui.confirm === `rw:${r.id}` ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p class="muted">보상이 없어.</p>'}
+    <p class="muted">새 보상은 마감 탭의 '+ 보상 추가'에서 넣을 수 있어.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>저장 상태</h2></div>
-    <p class="muted">${S.persisted === true ? '이 기기에 영구 저장으로 설정돼 있어요.' : S.persisted === false ? '브라우저가 영구 저장을 허락하지 않았어요. 홈 화면에 추가한 앱으로 쓰고 백업을 자주 해 주세요.' : '저장 상태를 확인하는 중이에요.'}</p>
+    <p class="muted">${S.persisted === true ? '이 기기에 영구 저장으로 설정돼 있어.' : S.persisted === false ? '브라우저가 영구 저장을 허락 안 했어. 홈 화면에 추가한 앱으로 쓰고 백업 자주 해 줘.' : '저장 상태 확인하는 중.'}</p>
     <p class="muted">메모 ${S.memos.length}개 · 기록 ${S.logs.length}개 · 큰 할 일 ${S.plans.length}개 · 과정 ${S.steps.length}개 · 버전 ${APP_VERSION}</p></section>`;
   $view.innerHTML = html;
 }
@@ -430,7 +430,7 @@ function render() {
 function showFatal(e) {
   // 하얀 화면 대신 무슨 문제인지 보여줘요
   const msg = (e && (e.message || e.name)) || String(e);
-  $view.innerHTML = `<section class="card" style="margin-top:24px;gap:10px"><h2 style="margin:0;font-size:16px">앱을 여는 중에 문제가 생겼어</h2><p class="muted">기록은 기기 안에 그대로 있어요. 다시 열어 보고, 계속되면 아래 글을 캡처해서 알려줘.</p><p style="margin:0;font-size:12px;padding:8px;border:2px solid var(--line);background:var(--warn-bg);word-break:break-all">v${APP_VERSION} · ${esc(msg)}</p><button class="btn primary big wide" onclick="location.reload()">다시 열기</button></section>`;
+  $view.innerHTML = `<section class="card" style="margin-top:24px;gap:10px"><h2 style="margin:0;font-size:16px">앱을 여는 중에 문제가 생겼어</h2><p class="muted">기록은 기기 안에 그대로 있어. 다시 열어 보고, 계속 이러면 아래 글을 캡처해서 알려줘.</p><p style="margin:0;font-size:12px;padding:8px;border:2px solid var(--line);background:var(--warn-bg);word-break:break-all">v${APP_VERSION} · ${esc(msg)}</p><button class="btn primary big wide" onclick="location.reload()">다시 열기</button></section>`;
 }
 window.addEventListener('error', (ev) => { if (!$view.innerHTML.trim()) showFatal(ev.error || ev.message); });
 window.addEventListener('unhandledrejection', (ev) => { if (!$view.innerHTML.trim()) showFatal(ev.reason); });
@@ -468,7 +468,7 @@ document.addEventListener('click', async (e) => {
     case 'area-add': {
       const name = document.getElementById('area-new').value.trim();
       if (!name) return;
-      if (!S.areas.includes(name)) { S.areas.push(name); await DB.setKV('areas', S.areas); toast(`'${name}' 분야를 추가했어요`); }
+      if (!S.areas.includes(name)) { S.areas.push(name); await DB.setKV('areas', S.areas); toast(`'${name}' 분야 추가했어`); }
       break;
     }
     case 'area-del': {
@@ -479,8 +479,8 @@ document.addEventListener('click', async (e) => {
     case 'routine': await setRoutine(id, v); await checkCelebrate(); break;
     case 'routine-add': {
       const name = document.getElementById('rt-new').value.trim();
-      if (!name) { toast('루틴 이름을 적어 주세요'); return; }
-      S.routines.push({ id: 'r' + uid(), name }); await saveRoutines(); toast('루틴을 추가했어요');
+      if (!name) { toast('루틴 이름을 적어 줘'); return; }
+      S.routines.push({ id: 'r' + uid(), name }); await saveRoutines(); toast('루틴 추가했어');
       break;
     }
     case 'routine-move': {
@@ -504,8 +504,8 @@ document.addEventListener('click', async (e) => {
     case 'kw-add': {
       const tag = document.getElementById('kw-new-tag').value.trim().replace(/^#/, '');
       const words = document.getElementById('kw-new-words').value.split(',').map((w) => w.trim()).filter(Boolean);
-      if (!tag || !words.length) { toast('태그 이름과 단어를 적어 주세요'); return; }
-      S.keywords.push({ id: uid(), tag, words }); await DB.setKV('keywords', S.keywords); toast(`#${tag} 태그를 추가했어요`);
+      if (!tag || !words.length) { toast('태그 이름이랑 단어를 적어 줘'); return; }
+      S.keywords.push({ id: uid(), tag, words }); await DB.setKV('keywords', S.keywords); toast(`#${tag} 태그 추가했어`);
       break;
     }
     case 'kw-del': {
@@ -514,8 +514,8 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'img-pick': document.getElementById('imgFile').click(); return;
-    case 'img-reset': S.celebrateImg = null; await DB.setKV('celebrateImg', null); toast('기본 개구리로 바꿨어요'); break;
-    case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체를 기록했어요'); break;
+    case 'img-reset': S.celebrateImg = null; await DB.setKV('celebrateImg', null); toast('기본 개구리로 바꿨어'); break;
+    case 'towel-reset': S.towel.count = 0; S.towel.changes.push(S.today); await saveTowel(); toast('수건 교체 기록했어'); break;
     case 'resist': S.ui.resist[id] = S.ui.resist[id] === Number(v) ? undefined : Number(v); break;
     case 'step-open': S.ui.open[id] = S.ui.open[id] === v ? null : v; break;
     case 'step-done': await logStep(id, { result: 'progress', pct: 100, continued: false }); await checkCelebrate(); break;
@@ -524,7 +524,7 @@ document.addEventListener('click', async (e) => {
     case 'step-postpone': {
       const step = S.steps.find((s) => s.id === id);
       const to = S.ui.postponeTo[id] || addDays(S.today, 1);
-      if (to <= S.today) { toast('내일 이후 날짜를 골라 주세요'); return; }
+      if (to <= S.today) { toast('내일 이후 날짜로 골라 줘'); return; }
       await logStep(id, { result: 'postpone', from: step.date, to });
       break;
     }
@@ -532,7 +532,7 @@ document.addEventListener('click', async (e) => {
     case 'rem-read': await readReminders(); break;
     case 'rem-parse': {
       const items = parseReminderText(document.getElementById('rem-paste').value);
-      if (!items.length) { toast('목록이 비어 있어요'); return; }
+      if (!items.length) { toast('목록이 비어 있어'); return; }
       S.ui.rem = { items: items.map((t) => ({ text: t, on: true })), manual: false };
       break;
     }
@@ -544,7 +544,7 @@ document.addEventListener('click', async (e) => {
     case 'back': S.view = null; S.ui.addStep = null; S.ui.memoEdit = null; window.scrollTo(0, 0); break;
     case 'add-plan': {
       const name = document.getElementById('np-name').value.trim();
-      if (!name) { toast('큰 할 일 이름을 적어 주세요'); return; }
+      if (!name) { toast('큰 할 일 이름을 적어 줘'); return; }
       const plan = { id: uid(), name, area: document.getElementById('np-area').value, deadline: document.getElementById('np-deadline').value || null, createdAt: Date.now(), order: Math.max(-1, ...S.plans.map((p) => p.order)) + 1 };
       await putPlan(plan); S.ui.addStep = plan.id;
       break;
@@ -561,9 +561,9 @@ document.addEventListener('click', async (e) => {
     case 'add-step': {
       const name = document.getElementById('ns-name').value.trim();
       const date = document.getElementById('ns-date').value || S.today;
-      if (!name) { toast('과정 이름을 적어 주세요'); return; }
+      if (!name) { toast('과정 이름을 적어 줘'); return; }
       await putStep({ id: uid(), planId: id, name, date, status: 'pending', postponeCount: 0, createdAt: Date.now() });
-      S.ui.addStepDate = date; toast('과정을 추가했어요');
+      S.ui.addStepDate = date; toast('과정 추가했어');
       break;
     }
     case 'del-step': {
@@ -594,23 +594,23 @@ document.addEventListener('change', async (e) => {
   if (await handleTabsChange(el)) return;
   if (el.id === 'importFile' && el.files[0]) { await importBackup(el.files[0]); el.value = ''; return; }
   if (el.id === 'imgFile' && el.files[0]) {
-    try { S.celebrateImg = await shrinkImage(el.files[0], 640); await DB.setKV('celebrateImg', S.celebrateImg); toast('축하 그림을 바꿨어요'); }
-    catch (err) { toast('이 사진은 쓸 수 없어요'); }
+    try { S.celebrateImg = await shrinkImage(el.files[0], 640); await DB.setKV('celebrateImg', S.celebrateImg); toast('축하 그림 바꿨어'); }
+    catch (err) { toast('이 사진은 못 써'); }
     el.value = ''; render(); return;
   }
   if (el.dataset.input === 'postpone') { S.ui.postponeTo[el.dataset.id] = el.value; }
-  if (el.dataset.input === 'towel-limit') { S.towel.limit = Number(el.value); await saveTowel(); toast('수건 교체 기준을 바꿨어요'); }
+  if (el.dataset.input === 'towel-limit') { S.towel.limit = Number(el.value); await saveTowel(); toast('수건 교체 기준 바꿨어'); }
   if (el.dataset.input === 'kw-tag' || el.dataset.input === 'kw-words') {
     const k = S.keywords.find((x) => x.id === el.dataset.id);
     if (k) {
       if (el.dataset.input === 'kw-tag') { const t = el.value.trim().replace(/^#/, ''); if (t) k.tag = t; else el.value = k.tag; }
       else k.words = el.value.split(',').map((w) => w.trim()).filter(Boolean);
-      await DB.setKV('keywords', S.keywords); toast('키워드 사전을 저장했어요');
+      await DB.setKV('keywords', S.keywords); toast('키워드 사전 저장했어');
     }
   }
   if (el.dataset.input === 'routine-name') {
     const r = S.routines.find((x) => x.id === el.dataset.id); const name = el.value.trim();
-    if (r && name) { r.name = name; await saveRoutines(); toast('루틴 이름을 바꿨어요'); } else if (r) el.value = r.name;
+    if (r && name) { r.name = name; await saveRoutines(); toast('루틴 이름 바꿨어'); } else if (r) el.value = r.name;
   }
 });
 
