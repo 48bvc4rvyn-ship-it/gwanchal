@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.9';
+const APP_VERSION = '0.4.0';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -57,6 +57,10 @@ const ROUTINE_ICON = {
 };
 const TILE_COLORS = ['#B3DFEB', '#D99D9D', '#E9F0B4', '#E7F5F9', '#E6E3F7', '#FED57D'];
 const TILE_BY_ID = { air: '#B3DFEB', bed: '#D99D9D', floor: '#E9F0B4', shower: '#E7F5F9' };
+// Y2K 루틴 칸: 이모지와 색
+const Y2K_TILE = { air: '#A9E4F7', bed: '#F8C8F0', floor: '#FEF17A', shower: '#D9C9F6' };
+const Y2K_TILE_MORE = ['#D6F8C6', '#FFF07A', '#A9E4F7', '#F6B9EC'];
+const Y2K_EMOJI = { air: '🪟', bed: '🛏️', floor: '🧹', shower: '🚿' };
 function praiseArt() {
   const star = (x, y, c) => `<rect x="${x}" y="${y - 1}" width="1" height="3" fill="${c}"/><rect x="${x - 1}" y="${y}" width="3" height="1" fill="${c}"/>`;
   const stars = [[3, 4, '#FED57D'], [30, 3, '#F2A9A9'], [6, 15, '#98C1E9'], [28, 14, '#FED57D'], [17, 2, '#98C1E9']].map((a) => star(...a)).join('');
@@ -115,7 +119,7 @@ function showPraise(key, title, sub) {
   setTimeout(() => { if (S.ui.praise && Date.now() >= S.ui.praise.until) { S.ui.praise = null; render(); } }, 2600);
 }
 const praiseOn = (key) => S.ui.praise && S.ui.praise.key === key && Date.now() < S.ui.praise.until;
-const praiseBox = () => `<div class="praise" role="status">${praiseArt()}<p class="big">${esc(S.ui.praise.title)}</p><p class="muted">${esc(S.ui.praise.sub)}</p></div>`;
+const praiseBox = () => `<div class="praise" role="status"><div class="emo" aria-hidden="true">🙌🏻 🥳 🙌🏻</div><p class="big">${esc(S.ui.praise.title)}</p><p class="muted">${esc(S.ui.praise.sub)}</p></div>`;
 
 // ---------- 루틴 ----------
 async function setRoutine(rid, result) {
@@ -239,7 +243,7 @@ function needsBackup() {
 
 // ---------- 하루 완료 축하 ----------
 const BUDDY = '<svg viewBox="0 0 22 18" shape-rendering="crispEdges" role="img" aria-label="웃는 픽셀 개구리"><rect x="3" y="0" width="4" height="1" fill="#3D3B4F"/><rect x="15" y="0" width="4" height="1" fill="#3D3B4F"/><rect x="2" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="1" width="4" height="1" fill="#8FCB7E"/><rect x="7" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="14" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="15" y="1" width="4" height="1" fill="#8FCB7E"/><rect x="19" y="1" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="2" width="1" height="1" fill="#8FCB7E"/><rect x="4" y="2" width="2" height="1" fill="#FFFDF9"/><rect x="6" y="2" width="1" height="1" fill="#8FCB7E"/><rect x="7" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="14" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="15" y="2" width="1" height="1" fill="#8FCB7E"/><rect x="16" y="2" width="2" height="1" fill="#FFFDF9"/><rect x="18" y="2" width="1" height="1" fill="#8FCB7E"/><rect x="19" y="2" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="3" width="1" height="1" fill="#8FCB7E"/><rect x="4" y="3" width="1" height="1" fill="#FFFDF9"/><rect x="5" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="6" y="3" width="1" height="1" fill="#8FCB7E"/><rect x="7" y="3" width="8" height="1" fill="#3D3B4F"/><rect x="15" y="3" width="1" height="1" fill="#8FCB7E"/><rect x="16" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="17" y="3" width="1" height="1" fill="#FFFDF9"/><rect x="18" y="3" width="1" height="1" fill="#8FCB7E"/><rect x="19" y="3" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="4" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="4" width="18" height="1" fill="#8FCB7E"/><rect x="20" y="4" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="5" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="5" width="18" height="1" fill="#8FCB7E"/><rect x="20" y="5" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="6" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="6" width="1" height="1" fill="#8FCB7E"/><rect x="3" y="6" width="2" height="1" fill="#F2A9A9"/><rect x="5" y="6" width="12" height="1" fill="#8FCB7E"/><rect x="17" y="6" width="2" height="1" fill="#F2A9A9"/><rect x="19" y="6" width="1" height="1" fill="#8FCB7E"/><rect x="20" y="6" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="7" width="5" height="1" fill="#8FCB7E"/><rect x="7" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="8" y="7" width="6" height="1" fill="#8FCB7E"/><rect x="14" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="15" y="7" width="5" height="1" fill="#8FCB7E"/><rect x="20" y="7" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="8" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="8" width="6" height="1" fill="#8FCB7E"/><rect x="8" y="8" width="6" height="1" fill="#3D3B4F"/><rect x="14" y="8" width="6" height="1" fill="#8FCB7E"/><rect x="20" y="8" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="9" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="9" width="16" height="1" fill="#8FCB7E"/><rect x="19" y="9" width="1" height="1" fill="#3D3B4F"/><rect x="0" y="10" width="2" height="1" fill="#3D3B4F"/><rect x="3" y="10" width="2" height="1" fill="#3D3B4F"/><rect x="5" y="10" width="12" height="1" fill="#8FCB7E"/><rect x="17" y="10" width="2" height="1" fill="#3D3B4F"/><rect x="20" y="10" width="2" height="1" fill="#3D3B4F"/><rect x="0" y="11" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="11" width="1" height="1" fill="#8FCB7E"/><rect x="2" y="11" width="2" height="1" fill="#3D3B4F"/><rect x="4" y="11" width="1" height="1" fill="#8FCB7E"/><rect x="5" y="11" width="12" height="1" fill="#D6EFC7"/><rect x="17" y="11" width="1" height="1" fill="#8FCB7E"/><rect x="18" y="11" width="2" height="1" fill="#3D3B4F"/><rect x="20" y="11" width="1" height="1" fill="#8FCB7E"/><rect x="21" y="11" width="1" height="1" fill="#3D3B4F"/><rect x="1" y="12" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="12" width="3" height="1" fill="#8FCB7E"/><rect x="5" y="12" width="12" height="1" fill="#D6EFC7"/><rect x="17" y="12" width="3" height="1" fill="#8FCB7E"/><rect x="20" y="12" width="1" height="1" fill="#3D3B4F"/><rect x="2" y="13" width="2" height="1" fill="#3D3B4F"/><rect x="4" y="13" width="1" height="1" fill="#8FCB7E"/><rect x="5" y="13" width="12" height="1" fill="#D6EFC7"/><rect x="17" y="13" width="1" height="1" fill="#8FCB7E"/><rect x="18" y="13" width="2" height="1" fill="#3D3B4F"/><rect x="3" y="14" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="14" width="2" height="1" fill="#8FCB7E"/><rect x="6" y="14" width="10" height="1" fill="#D6EFC7"/><rect x="16" y="14" width="2" height="1" fill="#8FCB7E"/><rect x="18" y="14" width="1" height="1" fill="#3D3B4F"/><rect x="4" y="15" width="1" height="1" fill="#3D3B4F"/><rect x="5" y="15" width="12" height="1" fill="#8FCB7E"/><rect x="17" y="15" width="1" height="1" fill="#3D3B4F"/><rect x="3" y="16" width="2" height="1" fill="#3D3B4F"/><rect x="5" y="16" width="2" height="1" fill="#8FCB7E"/><rect x="7" y="16" width="8" height="1" fill="#3D3B4F"/><rect x="15" y="16" width="2" height="1" fill="#8FCB7E"/><rect x="17" y="16" width="2" height="1" fill="#3D3B4F"/><rect x="3" y="17" width="5" height="1" fill="#3D3B4F"/><rect x="14" y="17" width="5" height="1" fill="#3D3B4F"/></svg>';
-const CONFETTI = [[24, 70, '#FED57D', 10], [330, 96, '#98C1E9', 12], [60, 160, '#F2A9A9', 8], [300, 190, '#5BA881', 8], [40, 300, '#98C1E9', 10], [342, 320, '#FED57D', 8], [70, 560, '#5BA881', 10], [318, 600, '#F2A9A9', 12], [30, 700, '#FED57D', 8], [352, 720, '#98C1E9', 8], [180, 96, '#F0A351', 8], [200, 760, '#E6E3F7', 12], [130, 630, '#98C1E9', 6], [250, 250, '#FED57D', 6], [110, 220, '#E6E3F7', 10]];
+const CONFETTI = [[24, 70, '#FFF07A', 10], [330, 96, '#A9E4F7', 12], [60, 160, '#F6B9EC', 8], [300, 190, '#D6F8C6', 8], [40, 300, '#A9E4F7', 10], [342, 320, '#FFF07A', 8], [70, 560, '#D6F8C6', 10], [318, 600, '#F6B9EC', 12], [30, 700, '#FFF07A', 8], [352, 720, '#A9E4F7', 8], [180, 96, '#F6B9EC', 8], [200, 760, '#D9C9F6', 12], [130, 630, '#A9E4F7', 6], [250, 250, '#FFF07A', 6], [110, 220, '#D9C9F6', 10]];
 async function checkCelebrate() {
   const day = getDay(S.today);
   if (day.celebratedAt || !S.routines.length) return;
@@ -261,7 +265,7 @@ function renderCelebrate() {
   const conf = CONFETTI.map(([x, y, col, s], i) => `<span class="cf" style="left:${Math.round(x * W)}px;top:${Math.round(y * H)}px;width:${s}px;height:${s}px;background:${col};animation-delay:${(i % 5) * 0.3}s"></span>`).join('');
   el.innerHTML = `<div aria-hidden="true">${conf}</div><p class="badge">★ 오늘 할 일 끝 ★</p>${S.celebrateImg ? `<div class="buddy photo"><img src="${S.celebrateImg}" alt="축하 그림"></div>` : `<div class="buddy">${BUDDY}</div>`}
     <p class="big">너무 잘했어 !!</p><p class="muted">${fmtLong(S.today)}</p>
-    <div class="chips2"><span style="background:var(--done)">루틴 ${c.r}/${c.r}</span>${c.s ? `<span style="background:#B6DAFC">할 일 ${c.s}/${c.s}</span>` : ''}</div>
+    <div class="chips2"><span style="background:var(--g-done)">루틴 ${c.r}/${c.r}</span>${c.s ? `<span style="background:var(--g-blue)">할 일 ${c.s}/${c.s}</span>` : ''}</div>
     <p class="hint">화면을 누르면 닫혀</p>`;
   el.addEventListener('click', () => { S.ui.celebrate = null; el.remove(); });
   document.body.appendChild(el);
@@ -271,10 +275,13 @@ function renderCelebrate() {
 function header(title, opts = {}) {
   const extra = opts.extra || '';
   const date = opts.date === false ? '' : `<p class="date">&gt; ${opts.date || fmtLong(S.today)}</p>`;
-  return `<div class="titlebar"><span class="ico">${ICON.title}</span><h1>${esc(title)}</h1>${extra}<button class="tb-btn" data-act="open-settings" aria-label="설정">${ICON.gear}</button></div>${date}`;
+  const d = parseDay(S.today); const st = streak();
+  const pills = `<p class="pill">${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${WEEK[d.getDay()]}</p>${st > 0 && !extra ? `<p class="pill">🍀 ${st}일째</p>` : ''}`;
+  const gear = opts.gear ? `<button class="tb-btn" data-act="open-settings" aria-label="설정">${ICON.gear}</button>` : '';
+  return `<div class="titlebar"><h1>@ ${esc(title)}</h1><span class="sp"></span>${pills}${extra}${gear}</div>${date}`;
 }
 function subHeader(title) {
-  return `<div class="titlebar"><button class="tb-btn" data-act="back" aria-label="뒤로">${ICON.back}</button><h1>${esc(title)}</h1></div>`;
+  return `<div class="titlebar"><button class="tb-btn" data-act="back" aria-label="뒤로">${ICON.back}</button><h1>@ ${esc(title)}</h1></div>`;
 }
 
 // ---------- 계획 탭 ----------
@@ -287,7 +294,7 @@ function routineRow(r, i) {
   if (res === 'skip') sub = `${new Date(log.ts).toTimeString().slice(0, 5)} 안 함`;
   if (r.towel) sub += `${sub ? ' · ' : ''}수건 ${S.towel.count}/${S.towel.limit}`;
   const b = (v, label, cls) => `<button class="btn ${res === v ? cls : ''}" data-act="routine" data-id="${r.id}" data-v="${v}" aria-pressed="${res === v}">${label}</button>`;
-  return `<div class="row"><div class="tile" style="background:${TILE_BY_ID[r.id] || TILE_COLORS[i % TILE_COLORS.length]}">${ROUTINE_ICON[r.id] || ROUTINE_ICON.other}</div><div class="name"><p class="t">${esc(r.name)}</p><p class="s">${sub}</p></div>
+  return `<div class="row"><div class="tile" aria-hidden="true" style="background:linear-gradient(#FFFFFF, ${Y2K_TILE[r.id] || Y2K_TILE_MORE[i % Y2K_TILE_MORE.length]})">${Y2K_EMOJI[r.id] || '✨'}</div><div class="name"><p class="t">${esc(r.name)}</p><p class="s">${sub}</p></div>
     <div class="seg">${b('done', '완료', 'st-done')}${b('ten', '시도', 'st-try')}${b('skip', '안 함', 'st-skip')}</div></div>`;
 }
 function stepBlock(step) {
@@ -339,18 +346,20 @@ function renderTodo() {
   const sDone = steps.filter((s) => { const l = stepLog(s.id); return l && l.result === 'progress' && l.pct === 100; }).length;
   const st = streak();
   const d = parseDay(S.today);
-  let html = header('계획', { date: false });
+  let html = header('계획', { date: false, gear: true });
   html += `<div class="profile"><div class="tile-date"><p class="m">${MONTHS[d.getMonth()]}</p><p class="d">${pad(d.getDate())}</p></div>
     <div><p class="big">${fmtLong(S.today)}</p>${st > 0 ? `<p class="line"><span class="dot"></span>${st}일째</p>` : ''}<p class="line muted">루틴 ${rDone}/${S.routines.length} · 할 일 ${sDone}/${steps.length}</p></div></div>`;
   if (S.towel.count >= S.towel.limit) {
     html += `<div class="banner"><p><span class="bang">!</span> 수건 ${S.towel.count}/${S.towel.limit} · 다음 샤워 때 바꿔!!</p><button class="btn warn" data-act="towel-reset">교체 완료</button></div>`;
   }
+  html += weekBanner();
   if (needsBackup()) {
     html += `<div class="banner info"><p>마지막 백업 후 7일 지났어</p><button class="btn primary" data-act="export">백업하기</button></div>`;
   }
-  html += `<p class="sec">∨ 루틴 (${rDone}/${S.routines.length})</p>`;
+  html += `<div class="routine-panel"><p class="sec" style="margin:0">∨ 루틴 (${rDone}/${S.routines.length})</p>`;
   if (praiseOn('routines')) html += praiseBox();
   html += S.routines.length ? S.routines.map(routineRow).join('') : `<p class="empty">루틴이 없어. 설정에서 추가할 수 있어.</p>`;
+  html += `</div>`;
   html += `<p class="sec">∨ 오늘 할 일 (${sDone}/${steps.length})</p>`;
   html += remindersCard();
   html += steps.length ? steps.map(stepBlock).join('') : `<p class="empty">오늘 할 일이 없음 !</p>`;
@@ -442,7 +451,7 @@ function renderSettings() {
     <div style="display:flex;gap:6px"><label for="area-new" class="sr">새 분야</label><input id="area-new" class="line-input" placeholder="새 분야 (예: 행정, 여행)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="area-add">추가</button></div></section>`;
   html += `<section class="card"><div class="card-head"><h2>보상 목록</h2></div>
     ${S.rewards.map((r) => `<div class="res-row"><span>${esc(r.name)}</span><button class="link" style="color:var(--quiet)" data-act="reward-del" data-id="${r.id}">${S.ui.confirm === `rw:${r.id}` ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p class="muted">보상이 없어.</p>'}
-    <p class="muted">새 보상은 마감 탭의 '+ 보상 추가'에서 넣을 수 있어.</p></section>`;
+    <p class="muted">새 보상은 일요일 주간 정산의 '+ 보상 추가'에서 넣을 수 있어.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>저장 상태</h2></div>
     <p class="muted">${S.persisted === true ? '이 기기에 영구 저장으로 설정돼 있어.' : S.persisted === false ? '브라우저가 영구 저장을 허락 안 했어. 홈 화면에 추가한 앱으로 쓰고 백업 자주 해 줘.' : '저장 상태 확인하는 중.'}</p>
     <p class="muted">메모 ${S.memos.length}개 · 기록 ${S.logs.length}개 · 큰 할 일 ${S.plans.length}개 · 과정 ${S.steps.length}개 · 버전 ${APP_VERSION}</p></section>`;
