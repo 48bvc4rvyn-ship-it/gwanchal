@@ -45,7 +45,7 @@ p { margin: 0; }
 .view { max-width: 560px; margin: 0 auto; padding: 0 12px calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 
 /* 제목줄 */
-.titlebar { margin-top: calc(env(safe-area-inset-top) + 12px); display: flex; align-items: center; gap: 7px; background: var(--panel); border: var(--border) solid var(--line); border-radius: var(--r-panel); padding: 9px; }
+.titlebar { margin-top: calc(env(safe-area-inset-top) + 28px); display: flex; align-items: center; gap: 7px; background: var(--panel); border: var(--border) solid var(--line); border-radius: var(--r-panel); padding: 9px; }
 .titlebar h1 { margin: 0; font-size: 16px; font-weight: 700; padding: 8px 14px; border: var(--border) solid var(--line); border-radius: 999px; background: var(--g-blue); white-space: nowrap; }
 .titlebar .sp { flex: 1; }
 .pill { margin: 0; font-size: 12px; padding: 9px 11px; border: var(--border) solid var(--line); border-radius: 999px; background: var(--g-pink); white-space: nowrap; }
