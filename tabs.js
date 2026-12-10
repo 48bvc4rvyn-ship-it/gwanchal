@@ -92,7 +92,10 @@ function renderAction() {
   let html = header('행동');
   html += `<section class="card"><div class="card-head"><h2 style="font-size:14px">최근 7일</h2><div class="legend"><span><i style="background:var(--title)"></i>했어</span><span><i style="background:var(--warn-btn)"></i>하기 싫었어</span></div></div>
     <div class="week">${counts.map((c, i) => `<div class="day"><div class="bars"><span style="height:${Math.round((c.did / max) * 52) + 2}px;background:var(--title)" title="했어 ${c.did}"></span><span style="height:${Math.round((c.avoid / max) * 52) + 2}px;background:var(--warn-btn)" title="하기 싫었어 ${c.avoid}"></span></div><p class="${i === 6 ? 'today' : ''}">${i === 6 ? '오늘' : WEEK[parseDay(c.d).getDay()]}</p></div>`).join('')}</div></section>`;
-  const recent = [...new Set(all.filter((a) => a.type === type && !a.parentId).sort((a, b) => b.ts - a.ts).map((a) => a.text))].slice(0, 6);
+  // 자주 쓴 순 (같으면 최근에 쓴 것 먼저)
+  const freq = new Map();
+  for (const a of all.filter((x) => x.type === type && !x.parentId)) { const f = freq.get(a.text) || { n: 0, ts: 0 }; f.n++; f.ts = Math.max(f.ts, a.ts); freq.set(a.text, f); }
+  const recent = [...freq.entries()].sort((x, y) => y[1].n - x[1].n || y[1].ts - x[1].ts).map(([text]) => text).slice(0, 6);
   html += `<section class="card" style="border-color:var(--ink)">
     <div class="toggle"><button class="${type === 'did' ? 'on' : ''}" data-act="act-type" data-v="did" aria-pressed="${type === 'did'}">했어</button><button class="${type === 'avoid' ? 'on' : ''}" data-act="act-type" data-v="avoid" aria-pressed="${type === 'avoid'}">하기 싫었어</button></div>
     <div style="display:flex;gap:8px"><label for="act" class="sr">${type === 'did' ? '뭐 했어?' : '뭐가 하기 싫었어?'}</label><input id="act" class="line-input" placeholder="${type === 'did' ? '산책 15분' : '설거지'}" autocomplete="off" value="${esc(S.ui.actDraft || '')}"><button class="btn primary" style="min-height:44px;padding:0 16px" data-act="act-add">추가</button></div>

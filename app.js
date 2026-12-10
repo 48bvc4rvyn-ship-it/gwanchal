@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.8';
+const APP_VERSION = '0.3.9';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -73,6 +73,7 @@ async function load() {
   if (!S.firstUse) { S.firstUse = S.today; await DB.setKV('firstUse', S.today); }
   S.areas = await DB.getKV('areas', DEFAULT_AREAS.slice());
   S.celebrateImg = await DB.getKV('celebrateImg', null);
+  S.planSort = await DB.getKV('planSort', 'mine');
   S.routines = await DB.getKV('routines', null);
   if (!S.routines) { S.routines = DEFAULT_ROUTINES.map((r) => ({ ...r })); await DB.setKV('routines', S.routines); }
   // 큰 할 일 순서: 없으면 만든 순서대로 채워요
@@ -84,6 +85,15 @@ async function load() {
   await loadExtra();
 }
 const sortedPlans = () => S.plans.slice().sort((a, b) => a.order - b.order);
+// 과정이 있고 모두 끝난 큰 할 일 = 완료 (화면에서만 접어 두고 데이터는 그대로)
+function planDone(p) { const st = S.steps.filter((s) => s.planId === p.id); return st.length > 0 && st.every((s) => s.status === 'done'); }
+const planOverdue = (p) => !!p.deadline && p.deadline < S.today && !planDone(p);
+function viewPlans() {
+  const list = sortedPlans();
+  if (S.planSort !== 'deadline') return list;
+  return list.sort((a, b) => (a.deadline ? 0 : 1) - (b.deadline ? 0 : 1) || (a.deadline || '').localeCompare(b.deadline || '') || a.order - b.order);
+}
+const ddayHtml = (p) => planOverdue(p) ? `<b class="overdue">마감 ${dday(p.deadline)}</b>` : `마감 ${dday(p.deadline)}`;
 const routineLog = (rid) => S.logs.find((l) => l.id === `r:${S.today}:${rid}`);
 const stepLog = (sid) => S.logs.find((l) => l.id === `s:${S.today}:${sid}`);
 async function putLog(log) { S.logs = S.logs.filter((l) => l.id !== log.id).concat(log); await DB.put('logs', log); }
@@ -127,7 +137,8 @@ async function setRoutine(rid, result) {
 
 // ---------- 오늘 할 일 ----------
 function todaySteps() {
-  const order = (id) => S.plans.find((p) => p.id === id)?.order ?? 9999;
+  const rank = new Map(viewPlans().map((p, i) => [p.id, i]));
+  const order = (id) => rank.get(id) ?? 9999;
   return S.steps
     .filter((s) => stepLog(s.id) || (s.status === 'pending' && s.date <= S.today && S.plans.some((p) => p.id === s.planId)))
     .sort((a, b) => order(a.planId) - order(b.planId) || (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
@@ -283,7 +294,7 @@ function stepBlock(step) {
   if (praiseOn(`step:${step.id}`)) return praiseBox();
   const plan = S.plans.find((p) => p.id === step.planId) || { name: '', area: '기타' };
   const log = stepLog(step.id);
-  const meta = [`[${esc(plan.area)}] ${esc(plan.name)}`, plan.deadline ? `마감 ${dday(plan.deadline)}` : '', step.postponeCount ? `미룸 ${step.postponeCount}회` : '', step.date < S.today && !log ? `${fmtShort(step.date)}부터` : ''].filter(Boolean).join(' · ');
+  const meta = [`[${esc(plan.area)}] ${esc(plan.name)}`, plan.deadline ? ddayHtml(plan) : '', step.postponeCount ? `미룸 ${step.postponeCount}회` : '', step.date < S.today && !log ? `${fmtShort(step.date)}부터` : ''].filter(Boolean).join(' · ');
   let body;
   if (log) {
     const cont = log.result === 'ten'
@@ -297,11 +308,13 @@ function stepBlock(step) {
     const open = S.ui.open[step.id];
     let extra = '';
     if (open === 'postpone') {
+      extra = `<div class="grid2"><button class="btn st-later big" data-act="step-tomorrow" data-id="${step.id}">내일</button><button class="btn big" data-act="step-open" data-id="${step.id}" data-v="postpone-date">다른 날</button></div>`;
+    } else if (open === 'postpone-date') {
       const to = S.ui.postponeTo[step.id] || addDays(S.today, 1);
       extra = `<div class="field"><label for="pp-${step.id}">언제 할까?</label><input type="date" id="pp-${step.id}" data-input="postpone" data-id="${step.id}" value="${to}" min="${addDays(S.today, 1)}"></div><button class="btn st-later big wide" data-act="step-postpone" data-id="${step.id}">이 날로 옮기기</button>`;
     }
     body = `<div class="resist"><p>하기 싫은 정도</p><div class="grid5">${[1, 2, 3, 4, 5].map((n) => `<button class="btn ${r === n ? 'dark' : ''}" data-act="resist" data-id="${step.id}" data-v="${n}" aria-pressed="${r === n}">${n}</button>`).join('')}</div></div>
-      <div class="grid3"><button class="btn big" data-act="step-done" data-id="${step.id}">완료</button><button class="btn big" data-act="step-ten" data-id="${step.id}">10초만 해보자</button><button class="btn big ${open === 'postpone' ? 'st-later' : ''}" data-act="step-open" data-id="${step.id}" data-v="postpone">다음에</button></div>${extra}`;
+      <div class="grid3"><button class="btn big" data-act="step-done" data-id="${step.id}">완료</button><button class="btn big" data-act="step-ten" data-id="${step.id}">10초만 해보자</button><button class="btn big ${open === 'postpone' || open === 'postpone-date' ? 'st-later' : ''}" data-act="step-open" data-id="${step.id}" data-v="${open === 'postpone-date' ? 'postpone-date' : 'postpone'}">다음에</button></div>${extra}`;
   }
   return `<div class="task"><p class="meta">${meta}</p><p class="title">${esc(step.name)}</p>${body}</div>`;
 }
@@ -346,6 +359,26 @@ function renderTodo() {
 }
 
 // ---------- 할 일 관리 ----------
+function planBlock(p, idx, n, movable) {
+  const steps = S.steps.filter((s) => s.planId === p.id).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
+  const doneN = steps.filter((s) => s.status === 'done').length;
+  const isDone = planDone(p);
+  const ck = `plan:${p.id}`;
+  let html = `<div class="plan ${isDone ? 'plan-done' : ''}"><div class="plan-head"><div style="min-width:0;flex:1"><div class="tags"><span class="tag">${esc(p.area)}</span>${isDone ? '<span class="tag tag-done">완료</span>' : ''}<span class="muted">${p.deadline ? `${fmtShort(p.deadline)} · ${ddayHtml(p)}` : '마감 없음'} · 과정 ${doneN}/${steps.length}</span></div>
+    <label for="pn-${p.id}" class="sr">큰 할 일 이름</label><input id="pn-${p.id}" class="plan-name" data-input="plan-name" data-id="${p.id}" value="${esc(p.name)}" autocomplete="off"></div>
+    ${movable ? `<div class="order"><button class="btn" data-act="plan-move" data-id="${p.id}" data-v="-1" aria-label="위로" ${idx === 0 ? 'disabled' : ''}>▲</button><button class="btn" data-act="plan-move" data-id="${p.id}" data-v="1" aria-label="아래로" ${idx === n - 1 ? 'disabled' : ''}>▼</button></div>` : ''}</div>`;
+  for (const s of steps) {
+    const sk = `step:${s.id}`;
+    html += `<div class="sub ${s.status === 'done' ? 'done' : ''}"><span class="t">${esc(s.name)}</span><span class="d">${fmtShort(s.date)}${s.postponeCount ? ` · 미룸 ${s.postponeCount}` : ''}</span><button class="link" style="color:var(--quiet)" data-act="del-step" data-id="${s.id}">${S.ui.confirm === sk ? '정말 삭제' : '삭제'}</button></div>`;
+  }
+  if (S.ui.addStep === p.id) {
+    html += `<div class="fields2"><div class="field"><label for="ns-name">과정</label><input id="ns-name" placeholder="하루 안에 끝낼 크기로" autocomplete="off"></div><div class="field"><label for="ns-date">할 날짜</label><input type="date" id="ns-date" value="${S.ui.addStepDate || S.today}"></div></div>
+      <div class="grid2"><button class="btn big" data-act="cancel-step">취소</button><button class="btn primary big" data-act="add-step" data-id="${p.id}">과정 추가</button></div>`;
+  } else {
+    html += `<div class="grid2"><button class="btn" data-act="open-add-step" data-id="${p.id}">+ 과정 추가</button><button class="btn" style="color:#8A4A12" data-act="del-plan" data-id="${p.id}">${S.ui.confirm === ck ? '정말 삭제' : '큰 할 일 삭제'}</button></div>`;
+  }
+  return html + `</div>`;
+}
 function renderPlans() {
   let html = subHeader('할 일 관리');
   const plans = sortedPlans();
@@ -354,26 +387,18 @@ function renderPlans() {
     <div class="fields2"><div class="field"><label for="np-area">분야</label><select id="np-area">${S.areas.map((a) => `<option>${esc(a)}</option>`).join('')}</select></div>
     <div class="field"><label for="np-deadline">마감일 (선택)</label><input type="date" id="np-deadline"></div></div>
     <button class="btn primary big wide" data-act="add-plan">만들기</button></section>`;
-  html += `<section class="card"><div class="card-head"><h2>큰 할 일</h2><p class="muted">${plans.length}개 · ▲▼로 순서 바꾸기</p></div>`;
-  if (!plans.length) html += `<p class="empty">아직 큰 할 일이 없어.</p>`;
-  plans.forEach((p, idx) => {
-    const steps = S.steps.filter((s) => s.planId === p.id).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
-    const doneN = steps.filter((s) => s.status === 'done').length;
-    const ck = `plan:${p.id}`;
-    html += `<div class="plan"><div class="plan-head"><div style="min-width:0"><div class="tags"><span class="tag">${esc(p.area)}</span><span class="muted">${p.deadline ? `마감 ${fmtShort(p.deadline)} · ${dday(p.deadline)}` : '마감 없음'} · 과정 ${doneN}/${steps.length}</span></div><p style="font-size:15px;font-weight:700;margin-top:6px">${esc(p.name)}</p></div>
-      <div class="order"><button class="btn" data-act="plan-move" data-id="${p.id}" data-v="-1" aria-label="위로" ${idx === 0 ? 'disabled' : ''}>▲</button><button class="btn" data-act="plan-move" data-id="${p.id}" data-v="1" aria-label="아래로" ${idx === plans.length - 1 ? 'disabled' : ''}>▼</button></div></div>`;
-    for (const s of steps) {
-      const sk = `step:${s.id}`;
-      html += `<div class="sub ${s.status === 'done' ? 'done' : ''}"><span class="t">${esc(s.name)}</span><span class="d">${fmtShort(s.date)}${s.postponeCount ? ` · 미룸 ${s.postponeCount}` : ''}</span><button class="link" style="color:var(--quiet)" data-act="del-step" data-id="${s.id}">${S.ui.confirm === sk ? '정말 삭제' : '삭제'}</button></div>`;
-    }
-    if (S.ui.addStep === p.id) {
-      html += `<div class="fields2"><div class="field"><label for="ns-name">과정</label><input id="ns-name" placeholder="하루 안에 끝낼 크기로" autocomplete="off"></div><div class="field"><label for="ns-date">할 날짜</label><input type="date" id="ns-date" value="${S.ui.addStepDate || S.today}"></div></div>
-        <div class="grid2"><button class="btn big" data-act="cancel-step">취소</button><button class="btn primary big" data-act="add-step" data-id="${p.id}">과정 추가</button></div>`;
-    } else {
-      html += `<div class="grid2"><button class="btn" data-act="open-add-step" data-id="${p.id}">+ 과정 추가</button><button class="btn" style="color:#8A4A12" data-act="del-plan" data-id="${p.id}">${S.ui.confirm === ck ? '정말 삭제' : '큰 할 일 삭제'}</button></div>`;
-    }
-    html += `</div>`;
-  });
+  const all = viewPlans();
+  const active = all.filter((p) => !planDone(p));
+  const done = all.filter(planDone);
+  const mine = S.planSort !== 'deadline';
+  html += `<section class="card"><div class="card-head"><h2>큰 할 일</h2><p class="muted">${active.length}개${mine ? ' · ▲▼로 순서 바꾸기' : ''}</p></div>
+    <div class="grid2"><button class="btn ${mine ? 'dark' : ''}" data-act="plan-sort" data-v="mine" aria-pressed="${mine}">내 순서</button><button class="btn ${mine ? '' : 'dark'}" data-act="plan-sort" data-v="deadline" aria-pressed="${!mine}">마감 순</button></div>`;
+  if (!active.length) html += `<p class="empty">${done.length ? '진행 중인 큰 할 일이 없어.' : '아직 큰 할 일이 없어.'}</p>`;
+  active.forEach((p, idx) => { html += planBlock(p, idx, active.length, mine); });
+  if (done.length) {
+    html += `<button class="btn wide" data-act="plans-done-toggle" aria-expanded="${!!S.ui.showDonePlans}">${S.ui.showDonePlans ? '∧' : '∨'} 완료한 큰 할 일 (${done.length})</button>`;
+    if (S.ui.showDonePlans) done.forEach((p) => { html += planBlock(p, 0, 0, false); });
+  }
   html += `</section>`;
   $view.innerHTML = html;
 }
@@ -528,6 +553,13 @@ document.addEventListener('click', async (e) => {
       await logStep(id, { result: 'postpone', from: step.date, to });
       break;
     }
+    case 'step-tomorrow': {
+      const step = S.steps.find((s) => s.id === id);
+      await logStep(id, { result: 'postpone', from: step.date, to: addDays(S.today, 1) });
+      break;
+    }
+    case 'plan-sort': S.planSort = v; await DB.setKV('planSort', v); break;
+    case 'plans-done-toggle': S.ui.showDonePlans = !S.ui.showDonePlans; break;
     case 'step-undo': await undoStep(id); break;
     case 'rem-read': await readReminders(); break;
     case 'rem-parse': {
@@ -550,7 +582,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'plan-move': {
-      const plans = sortedPlans(); const i = plans.findIndex((p) => p.id === id); const j = i + Number(v);
+      const plans = sortedPlans().filter((p) => !planDone(p)); const i = plans.findIndex((p) => p.id === id); const j = i + Number(v);
       if (i < 0 || j < 0 || j >= plans.length) break;
       const a = plans[i], b = plans[j]; const t = a.order; a.order = b.order; b.order = t;
       await putPlan(a); await putPlan(b);
@@ -607,6 +639,10 @@ document.addEventListener('change', async (e) => {
       else k.words = el.value.split(',').map((w) => w.trim()).filter(Boolean);
       await DB.setKV('keywords', S.keywords); toast('키워드 사전 저장했어');
     }
+  }
+  if (el.dataset.input === 'plan-name') {
+    const p = S.plans.find((x) => x.id === el.dataset.id); const name = el.value.trim();
+    if (p && name && name !== p.name) { await putPlan({ ...p, name }); toast('이름 바꿨어'); } else if (p) el.value = p.name;
   }
   if (el.dataset.input === 'routine-name') {
     const r = S.routines.find((x) => x.id === el.dataset.id); const name = el.value.trim();
