@@ -5,9 +5,11 @@ const DB = (() => {
   const STORES = ['kv', 'plans', 'steps', 'logs', 'memos'];
   let dbp = null;
 
+  // iPhone은 앱이 오래 뒤에 있으면 저장소 연결을 끊기도 해요. 끊기면 새로 연결해요.
   function open() {
     if (dbp) return dbp;
     dbp = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('저장소가 응답하지 않아요')), 6000);
       const req = indexedDB.open(NAME, VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
@@ -18,13 +20,24 @@ const DB = (() => {
           }
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        const db = req.result;
+        db.onclose = () => { dbp = null; };
+        db.onversionchange = () => { db.close(); dbp = null; };
+        resolve(db);
+      };
+      req.onerror = () => { clearTimeout(timer); reject(req.error); };
     });
+    dbp.catch(() => { dbp = null; });
     return dbp;
   }
 
   async function tx(store, mode, fn) {
+    try { return await tx1(store, mode, fn); }
+    catch (e) { dbp = null; return tx1(store, mode, fn); } // 한 번 다시 연결해서 시도
+  }
+  async function tx1(store, mode, fn) {
     const db = await open();
     return new Promise((resolve, reject) => {
       const t = db.transaction(store, mode);
@@ -53,6 +66,7 @@ const DB = (() => {
       return data;
     },
     async restore(data) {
+      dbp = null;
       const db = await open();
       await new Promise((resolve, reject) => {
         const t = db.transaction(STORES, 'readwrite');

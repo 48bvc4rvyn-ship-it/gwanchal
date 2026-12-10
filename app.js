@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.3.5';
+const APP_VERSION = '0.3.6';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -425,6 +425,16 @@ function renderSettings() {
 }
 
 function render() {
+  try { render1(); } catch (e) { showFatal(e); }
+}
+function showFatal(e) {
+  // 하얀 화면 대신 무슨 문제인지 보여줘요
+  const msg = (e && (e.message || e.name)) || String(e);
+  $view.innerHTML = `<section class="card" style="margin-top:24px;gap:10px"><h2 style="margin:0;font-size:16px">앱을 여는 중에 문제가 생겼어</h2><p class="muted">기록은 기기 안에 그대로 있어요. 다시 열어 보고, 계속되면 아래 글을 캡처해서 알려줘.</p><p style="margin:0;font-size:12px;padding:8px;border:2px solid var(--line);background:var(--warn-bg);word-break:break-all">v${APP_VERSION} · ${esc(msg)}</p><button class="btn primary big wide" onclick="location.reload()">다시 열기</button></section>`;
+}
+window.addEventListener('error', (ev) => { if (!$view.innerHTML.trim()) showFatal(ev.error || ev.message); });
+window.addEventListener('unhandledrejection', (ev) => { if (!$view.innerHTML.trim()) showFatal(ev.reason); });
+function render1() {
   document.querySelectorAll('.tab').forEach((b) => {
     const on = b.dataset.tab === S.tab;
     b.classList.toggle('active', on);
@@ -645,11 +655,14 @@ async function requestPersist() {
 
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible') return;
-  if (dayStr() !== S.today) { await load(); S.ui.resist = {}; S.ui.open = {}; render(); }
+  if (dayStr() !== S.today) {
+    try { await load(); S.ui.resist = {}; S.ui.open = {}; render(); } catch (e) { showFatal(e); }
+  }
 });
 
 (async function init() {
-  await load();
+  try { await load(); }
+  catch (e) { try { await new Promise((r) => setTimeout(r, 500)); await load(); } catch (e2) { showFatal(e2); return; } }
   render();
   requestPersist();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
