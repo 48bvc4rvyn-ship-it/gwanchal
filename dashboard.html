@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관찰 기록 · 분석</title>
+<style>
+/* 분석 대시보드. 백업 파일은 이 Mac 안에서만 읽고, 페이지를 닫으면 사라져요. 뺄 말 목록만 이 브라우저에 남아요. */
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11-Bold.woff2') format('woff2'); font-weight: 700; }
+:root { --bg: #EAF8FD; --panel: #FFFFFF; --ink: #1E1E1E; --quiet: #4A4A4A; --faint: #A9B9BF; --soft: #CFE6EE; --tint: #F4FAFC;
+  --done: #C6EDB3; --blue: #A9E4F7; --lav: #D9C9F6; --yel: #FFF07A; --pink: #F6B9EC; --plum: #B0389E; --warn: #8A4A12;
+  --g-blue: linear-gradient(#FFFFFF, #A9E4F7); --g-pink: linear-gradient(#FFFFFF, #F6B9EC); --b: 1.5px solid #1E1E1E;
+  --pix: 'Galmuri11', monospace; --sys: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sys); font-variant-numeric: tabular-nums; }
+main { max-width: 1440px; margin: 0 auto; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 16px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2 { margin: 0; font-family: var(--pix); }
+p { margin: 0; }
+.bar { display: flex; align-items: center; gap: 14px; background: var(--panel); border: var(--b); border-radius: 16px; padding: 10px; flex-wrap: wrap; }
+.bar h1 { font-size: 18px; padding: 8px 16px; border: var(--b); border-radius: 999px; background: var(--g-blue); white-space: nowrap; }
+.bar .info { flex: 1; min-width: 200px; font-size: 13px; color: var(--quiet); }
+.seg { display: flex; gap: 4px; padding: 3px; border: var(--b); border-radius: 999px; }
+.seg button { border: var(--b); background: transparent; color: var(--quiet); font-family: var(--pix); font-size: 13px; height: 34px; padding: 0 14px; border-radius: 999px; }
+.seg button.on { background: var(--g-blue); color: var(--ink); font-weight: 700; }
+.pick { position: relative; font-family: var(--pix); font-size: 14px; font-weight: 700; height: 42px; padding: 0 20px; border: var(--b); border-radius: 999px; background: var(--g-pink); display: inline-flex; align-items: center; cursor: pointer; }
+.pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: var(--b); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tile .n { font-family: var(--pix); font-size: 30px; font-weight: 700; line-height: 1.1; }
+.tile .l { font-size: 14px; font-weight: 600; }
+.tile .s, .muted { font-size: 12px; color: var(--quiet); }
+.tabs { display: flex; gap: 8px; }
+.tabs button { border: var(--b); background: var(--panel); font-family: var(--pix); font-size: 14px; height: 40px; padding: 0 22px; border-radius: 999px; }
+.tabs button.on { background: var(--g-pink); font-weight: 700; }
+.card { background: var(--panel); border: var(--b); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card h2 { font-size: 16px; }
+.card .head p { font-size: 12px; color: var(--quiet); text-align: right; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.row2.wide-left { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.note { font-size: 12.5px; color: var(--quiet); }
+.empty { font-size: 14px; color: var(--quiet); padding: 8px 0; }
+.hbar { display: grid; grid-template-columns: minmax(0, 150px) minmax(40px, 1fr) 56px; align-items: center; gap: 10px; padding: 5px 0; }
+.hbar .nm { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { height: 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--ink); overflow: hidden; }
+.track > div { height: 100%; }
+.hbar .v { font-size: 14px; font-weight: 700; text-align: right; }
+.dow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dow > div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; min-width: 0; }
+.dow .col { width: 100%; max-width: 22px; height: 60px; display: flex; align-items: flex-end; }
+.dow .col div { width: 100%; border: 1px solid var(--ink); border-radius: 6px 6px 0 0; }
+.stack { height: 18px; border-radius: 6px; border: 1px solid var(--ink); overflow: hidden; display: flex; }
+.stack div + div { border-left: 1px solid var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--quiet); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--ink); display: inline-block; }
+.big { font-family: var(--pix); font-size: 30px; font-weight: 700; }
+.pair { display: grid; grid-template-columns: minmax(0, 100px) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--soft); }
+.pair .b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.pair .b div { height: 12px; min-width: 2px; border: 1px solid var(--ink); border-radius: 999px; }
+.mini { border: var(--b); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.mini p.t { font-family: var(--pix); font-size: 13px; font-weight: 700; }
+.mini div { display: grid; grid-template-columns: 64px 1fr; font-size: 12px; }
+.words { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.words span { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: var(--b); border-radius: 999px; }
+.words b { font-size: 12px; }
+.stops { border-top: 1px dashed var(--ink); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.stops .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.stops .chips button { border: var(--b); background: var(--panel); color: var(--quiet); border-radius: 999px; height: 30px; padding: 0 10px; font-size: 12.5px; }
+.stops form { display: flex; gap: 8px; }
+.stops input { flex: 1; border: var(--b); border-radius: 999px; height: 38px; padding: 0 14px; font-size: 14px; font-family: inherit; }
+.stops form button { border: var(--b); background: var(--g-blue); border-radius: 999px; height: 38px; padding: 0 16px; font-family: var(--pix); font-size: 13px; font-weight: 700; }
+.cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.cmp > div { border: var(--b); border-radius: 14px; padding: 14px 16px; }
+.wk { display: grid; grid-template-columns: 120px 110px minmax(0, 1fr) 90px minmax(0, 1.3fr); gap: 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--soft); font-size: 14px; }
+.wk.h { font-size: 12px; color: var(--quiet); border-top: 0; padding: 0; }
+.wk .w { font-family: var(--pix); font-weight: 700; }
+.badge { justify-self: start; border: var(--b); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; }
+.wk ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.boxrow { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--soft); font-size: 14px; }
+.ok { color: #2E7D4F; font-weight: 700; font-size: 12.5px; }
+.start { background: var(--panel); border: var(--b); border-radius: 16px; padding: 40px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.start p { font-size: 15px; }
+.err { background: var(--panel); border: 2px solid var(--warn); border-radius: 14px; padding: 12px 16px; color: var(--warn); }
+@media (max-width: 1100px) { .row2, .row2.wide-left { grid-template-columns: minmax(0, 1fr); } }
+.units { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.units button { border: var(--b); background: var(--panel); border-radius: 999px; height: 34px; padding: 0 14px; font-size: 13px; }
+.units button.on { background: var(--g-pink); font-weight: 700; }
+.cmpt { overflow-x: auto; }
+.cmpt table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.cmpt th, .cmpt td { padding: 7px 10px; border-top: 1px solid var(--soft); text-align: right; white-space: nowrap; }
+.cmpt th:first-child, .cmpt td:first-child { text-align: left; color: var(--quiet); font-weight: 400; }
+.cmpt thead th { border-top: 0; }
+.cmpt thead button { border: var(--b); background: var(--panel); border-radius: 999px; padding: 4px 10px; font-family: var(--pix); font-size: 12.5px; }
+.cmpt .on { background: #E3F5FC; }
+.cmpt thead .on button { background: var(--g-blue); font-weight: 700; }
+.cmpt td { font-size: 15px; }
+.cmpt td.best, .bcol.best .bv { color: var(--plum); font-weight: 700; }
+.cmprow { display: grid; grid-template-columns: minmax(0, 789fr) minmax(0, 519fr); gap: 12px; }
+.bchart { flex: 1; display: flex; align-items: flex-end; gap: 6px; border-bottom: var(--b); padding: 0 4px; min-height: 210px; }
+.bcol { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 4px 6px; border-radius: 10px; }
+.bcol.on { background: #E3F5FC; }
+.bv { font-size: 13.5px; }
+.bbar { width: 34px; max-width: 100%; border: var(--b); border-radius: 8px 8px 0 0; background: var(--g-blue); }
+.bcol.best .bbar { background: var(--g-pink); }
+.bnone { width: 64px; max-width: 100%; height: 56px; border: 1.5px dashed var(--faint); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--quiet); text-align: center; line-height: 1.3; }
+.bl { border: 0; background: none; padding: 0; font-family: var(--pix); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.bcol.on .bl { font-weight: 700; }
+@media (max-width: 1100px) { .cmprow { grid-template-columns: minmax(0, 1fr); } }
+.hidden { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <h1>@ 분석</h1>
+    <p class="info" id="info">백업 파일을 아직 고르지 않았어.</p>
+    <div class="seg hidden" id="period" role="group" aria-label="기간">
+      <button data-p="1w">1주</button><button data-p="1m" class="on">1달</button><button data-p="3m">3개월</button><button data-p="all">전체</button>
+    </div>
+    <label class="pick">백업 파일 고르기<input type="file" id="file" accept=".json,application/json"></label>
+  </div>
+  <div id="error" class="err hidden"></div>
+  <div id="start" class="start">
+    <p>앱 설정의 <b>백업 파일 만들기</b>로 만든 파일을 골라 줘.</p>
+    <p class="muted">파일은 이 Mac 안에서만 읽어. 페이지를 닫으면 사라져.</p>
+  </div>
+  <div id="app" class="hidden" style="display: flex; flex-direction: column; gap: 16px">
+    <div class="units hidden" id="units" role="group" aria-label="기간 고르기"></div>
+    <div id="compare"></div>
+    <div class="tiles" id="tiles"></div>
+    <nav class="tabs" aria-label="분석 탭" id="tabs">
+      <button data-t="plan" class="on" aria-pressed="true">계획</button><button data-t="act" aria-pressed="false">행동·관찰</button><button data-t="reward" aria-pressed="false">보상</button>
+    </nav>
+    <div id="view" style="display: flex; flex-direction: column; gap: 16px"></div>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const parse = (d) => new Date(d + 'T12:00:00');
+const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+const addDays = (d, n) => { const x = parse(d); x.setDate(x.getDate() + n); return iso(x); };
+const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+const sunOf = (d) => { const w = parse(d).getDay(); return addDays(d, w === 0 ? 0 : 7 - w); };
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const LOW = 5;
+const lowNote = (n, unit) => (n > 0 && n < LOW ? `<p class="note">아직 ${n}${unit}이라 기록이 더 쌓이면 흐름이 보일거야.</p>` : '');
+const card = (title, body, sub = '') => `<section class="card"><div class="head"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${body}</section>`;
+const nothing = '<p class="empty">아직 기록이 없어.</p>';
+
+// ---------- 뺄 말 (이 Mac 브라우저에만 저장) ----------
+const STOP_KEY = 'gwanchal-dash-stopwords';
+const STOP_DEFAULT = ['했어', '했다', '하기', '그냥', '너무', '진짜', '조금', '오늘', '지금', '그리고', '근데', '것', '거', '수', '때'];
+function loadStops() { try { const v = JSON.parse(localStorage.getItem(STOP_KEY)); if (Array.isArray(v)) return v; } catch (e) {} return STOP_DEFAULT.slice(); }
+function saveStops() { try { localStorage.setItem(STOP_KEY, JSON.stringify(V.stops)); } catch (e) {} }
+
+const V = { data: null, period: '1m', sel: null, tab: 'plan', stops: loadStops() };
+
+// ---------- 파일 읽기 ----------
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  $('error').classList.add('hidden');
+  try { V.data = prepare(JSON.parse(await f.text()), f.name); render(); }
+  catch (err) { $('error').textContent = '이 파일은 읽을 수 없어: ' + (err.message || err); $('error').classList.remove('hidden'); }
+});
+$('period').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; V.period = b.dataset.p; V.sel = null; render(); });
+$('app').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (!b) return; V.sel = b.dataset.u; render(); });
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; V.tab = b.dataset.t; render(); });
+$('view').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-unstop]'); if (!b) return;
+  V.stops = V.stops.filter((w) => w !== b.dataset.unstop); saveStops(); render();
+});
+$('view').addEventListener('submit', (e) => {
+  if (e.target.id !== 'stopForm') return; e.preventDefault();
+  const w = $('stopNew').value.trim(); if (w && !V.stops.includes(w)) { V.stops.push(w); saveStops(); }
+  render(); const i = $('stopNew'); if (i) i.focus();
+});
+
+function prepare(file, name) {
+  const d = file.data || file;
+  if (!d || !Array.isArray(d.logs)) throw new Error('관찰 기록 앱의 백업 파일이 아니야');
+  const kv = {}; for (const r of d.kv || []) kv[r.key] = r.value;
+  const days = {}, weeks = {};
+  for (const [k, v] of Object.entries(kv)) { if (k.startsWith('day:')) days[k.slice(4)] = v; if (k.startsWith('week:')) weeks[k.slice(5)] = v; }
+  const logs = d.logs || [], memos = d.memos || [];
+  const dates = [...logs, ...memos].map((x) => x.date).filter(Boolean).sort();
+  return {
+    name, appVersion: file.appVersion || '?', logs, memos, days, weeks,
+    plans: d.plans || [], steps: d.steps || [], routines: kv.routines || [], box: kv.rewardBox || [],
+    keywords: kv.keywords || [], first: dates[0], last: dates[dates.length - 1],
+    end: [dates[dates.length - 1], file.exportedAt ? iso(new Date(file.exportedAt)) : null].filter(Boolean).sort().pop(),
+  };
+}
+
+// ---------- 공통 계산 ----------
+// ---------- 주(월~일)·달 단위 ----------
+// 주 이름은 그 주 목요일이 속한 달로 붙여요. 11/30–12/6 → 12월 1주
+const monOf = (d) => addDays(d, -((parse(d).getDay() + 6) % 7));
+function weekUnit(mon) {
+  const thu = addDays(mon, 3), sun = addDays(mon, 6);
+  return { key: mon, start: mon, end: sun, label: `${Number(thu.slice(5, 7))}월 ${Math.ceil(Number(thu.slice(8, 10)) / 7)}주`, sub: `${md(mon)} – ${md(sun)}` };
+}
+function monthUnit(ym) {
+  const [y, m] = ym.split('-').map(Number), last = iso(new Date(y, m, 0, 12));
+  return { key: ym, start: `${ym}-01`, end: last, label: `${m}월`, sub: `${md(ym + '-01')} – ${md(last)}` };
+}
+function units() {
+  const D = V.data, out = [];
+  if (V.period === '1w') { for (let m = monOf(D.first); m <= D.end; m = addDays(m, 7)) out.push(weekUnit(m)); }
+  if (V.period === '1m') { let ym = D.first.slice(0, 7); while (ym <= D.end.slice(0, 7)) { out.push(monthUnit(ym)); const [y, m] = ym.split('-').map(Number); ym = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; } }
+  return out;
+}
+function mkRange(start, endFull) { const end = endFull > V.data.end ? V.data.end : endFull; return { start, end, inR: (d) => d && d >= start && d <= end }; }
+function range() {
+  const D = V.data, us = units();
+  if (us.length) {
+    const u = us.find((x) => x.key === V.sel) || us[us.length - 1]; V.sel = u.key;
+    return { ...mkRange(u.start, u.end), unit: u, units: us };
+  }
+  const start = V.period === '3m' ? addDays(D.end, -89) : D.first;
+  return mkRange(start, D.end);
+}
+function stats(R) {
+  const D = V.data, rates = daysIn(R.start, R.end).map(dayRate).filter((x) => x != null);
+  const rl = D.logs.filter((l) => l.kind === 'routine' && R.inR(l.date));
+  const acts = D.logs.filter((l) => l.kind === 'action' && R.inR(l.date));
+  const pp = D.logs.filter((l) => l.kind === 'step' && l.result === 'postpone' && R.inR(l.date));
+  return {
+    rate: rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null,
+    recDays: new Set([...D.logs, ...D.memos].filter((x) => R.inR(x.date)).map((x) => x.date)).size,
+    rDone: rl.filter((l) => l.result === 'done').length, rAll: rl.length,
+    pp: pp.length, ppPlans: new Set(pp.map((l) => l.planId)).size,
+    acts: acts.length, avoid: acts.filter((l) => l.type === 'avoid').length,
+  };
+}
+function compareCard(R) {
+  if (!R.units) return '';
+  const u = V.period === '1w' ? '주' : '달', us = R.units.slice(-8);
+  const cols = us.map((x) => ({ u: x, st: stats(mkRange(x.start, x.end)) }));
+  // 기록한 날이 2일 이하면 비교에서 빼요. 비교할 칸이 1개 이하면 분홍 없음. 같은 값은 모두 분홍.
+  const ok = cols.filter((c) => c.st.recDays > 2);
+  const bestOf = (f, pick) => { const v = ok.map(f).filter((x) => x != null); return ok.length > 1 && v.length ? pick(...v) : null; };
+  const best = { rate: bestOf((c) => c.st.rate, Math.max), days: bestOf((c) => c.st.recDays, Math.max), pp: bestOf((c) => c.st.pp, Math.min) };
+  const isBest = (c, k, v) => c.st.recDays > 2 && best[k] != null && v === best[k];
+  const on = (c) => (c.u.key === V.sel ? ' on' : '');
+  const td = (c, k, v, text) => `<td class="${on(c).trim()}${isBest(c, k, v) ? ' best' : ''}">${text}</td>`;
+  const head = `<tr><th></th>${cols.map((c) => `<th class="${on(c).trim()}"><button data-u="${c.u.key}" aria-pressed="${c.u.key === V.sel}">${c.u.label}</button><br><span class="muted">${c.u.sub}</span></th>`).join('')}</tr>`;
+  const body = `<tr><th scope="row">평균 이행률</th>${cols.map((c) => td(c, 'rate', c.st.rate, c.st.rate == null ? '—' : c.st.rate + '%')).join('')}</tr>`
+    + `<tr><th scope="row">기록한 날</th>${cols.map((c) => td(c, 'days', c.st.recDays, c.st.recDays + '일')).join('')}</tr>`
+    + `<tr><th scope="row">미룸</th>${cols.map((c) => td(c, 'pp', c.st.pp, c.st.pp + '회')).join('')}</tr>`;
+  const table = card(`${u}별 비교`, `<div class="cmpt"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`, `최근 ${cols.length}${u}`);
+  const bars = cols.map((c) => {
+    const lab = `<button class="bl" data-u="${c.u.key}">${c.u.label}</button>`;
+    if (c.st.recDays <= 2 || c.st.rate == null) return `<div class="bcol${on(c)}"><div class="bnone">기록<br>없음</div>${lab}</div>`;
+    const b = isBest(c, 'rate', c.st.rate);
+    return `<div class="bcol${on(c)}${b ? ' best' : ''}"><span class="bv">${c.st.rate}%</span><div class="bbar" style="height:${Math.max(4, Math.round(150 * c.st.rate / 100))}px"></div>${lab}</div>`;
+  }).join('');
+  const chart = card(`${u}별 이행률`, `<div class="bchart">${bars}</div>`, '기록 있는 날 평균 · 기록 2일 이하는 비교에서 빼');
+  return `<div class="cmprow">${table}${chart}</div>`;
+}
+function dayRate(date) {
+  const D = V.data;
+  const rl = D.logs.filter((l) => l.kind === 'routine' && l.date === date);
+  const sl = D.logs.filter((l) => l.kind === 'step' && l.date === date);
+  if (!rl.length && !sl.length) return null; // 기록 없는 날은 빈 칸
+  const ids = new Set(D.routines.map((r) => r.id)); rl.forEach((l) => ids.add(l.refId));
+  const sc = [];
+  for (const id of ids) { const l = rl.find((x) => x.refId === id); sc.push(l ? ({ done: 100, ten: 10, skip: 0 }[l.result] ?? 0) : 0); }
+  for (const l of sl) sc.push(l.result === 'progress' ? (l.pct || 0) : l.result === 'ten' ? 10 : 0);
+  return Math.round(sc.reduce((a, b) => a + b, 0) / sc.length);
+}
+function daysIn(start, end) { const out = []; for (let d = start; d <= end; d = addDays(d, 1)) out.push(d); return out; }
+const routineName = (id) => (V.data.routines.find((r) => r.id === id) || {}).name || '지운 루틴';
+const stepOf = (id) => V.data.steps.find((s) => s.id === id);
+const planName = (id) => (V.data.plans.find((p) => p.id === id) || {}).name || '지운 과정';
+
+// ---------- 그리기 ----------
+function render() {
+  const D = V.data; if (!D) return;
+  $('start').classList.add('hidden'); $('app').classList.remove('hidden'); $('period').classList.remove('hidden');
+  document.querySelectorAll('#period button').forEach((b) => b.classList.toggle('on', b.dataset.p === V.period));
+  document.querySelectorAll('#tabs button').forEach((b) => { const on = b.dataset.t === V.tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const R = range();
+  $('info').textContent = `${D.name} · ${R.unit ? R.unit.label + ' · ' : ''}${md(R.start)} – ${md(R.end)} · 앱 ${D.appVersion}`;
+  $('units').classList.toggle('hidden', !R.units);
+  $('units').innerHTML = R.units ? R.units.map((u) => `<button data-u="${u.key}" class="${u.key === V.sel ? 'on' : ''}" aria-pressed="${u.key === V.sel}">${u.label}</button>`).join('') : '';
+  $('compare').innerHTML = compareCard(R);
+  $('tiles').innerHTML = tiles(R);
+  $('view').innerHTML = V.tab === 'plan' ? planTab(R) : V.tab === 'act' ? actTab(R) : rewardTab(R);
+}
+
+function tiles(R) {
+  const st = stats(R);
+  const t = (n, l, s) => `<div class="tile"><p class="n">${n}</p><p class="l">${l}</p><p class="s">${s}</p></div>`;
+  return t(st.rate == null ? '—' : st.rate + '%', '평균 이행률', '기록 있는 날만')
+    + t(st.recDays + '일', '기록한 날', `${md(R.start)} – ${md(R.end)}`)
+    + t(st.rAll ? pct(st.rDone, st.rAll) + '%' : '—', '루틴 완료율', `완료 ${st.rDone} / 기록 ${st.rAll}`)
+    + t(st.pp + '회', '미룸', `큰 할 일 ${st.ppPlans}개에서`)
+    + t(st.acts, '행동', `하기 싫었어 ${st.avoid}`);
+}
+
+// ---------- 계획 탭 ----------
+function planTab(R) {
+  return rateCard(R) + `<div class="row2">${routineCard(R)}${postponeCard(R)}</div><div class="row2 wide-left">${resistCard(R)}${tenCard(R)}</div>`;
+}
+function rateCard(R) {
+  const all = daysIn(R.start, R.end), rates = all.map(dayRate), n = rates.filter((x) => x != null).length;
+  if (!n) return card('1 · 계획 이행률 흐름', nothing);
+  const W = 1316, H = 300, L = 48, T = 34, B = 44, cw = (W - L - 16) / Math.max(all.length - 1, 1);
+  const X = (i) => L + i * cw, Y = (v) => T + ((100 - v) / 100) * (H - T - B);
+  let s = '';
+  // 주 띠와 주 평균
+  const wk = []; all.forEach((d, i) => { const k = sunOf(d); if (!wk.length || wk[wk.length - 1].k !== k) wk.push({ k, a: i, b: i }); else wk[wk.length - 1].b = i; });
+  wk.forEach((w, j) => { if (j % 2) s += `<rect x="${X(w.a) - cw / 2}" y="${T}" width="${(w.b - w.a + 1) * cw}" height="${H - T - B}" fill="#F4FAFC"/>`; });
+  for (const v of [0, 50, 100]) s += `<line x1="${L}" x2="${W - 16}" y1="${Y(v)}" y2="${Y(v)}" stroke="#CFE6EE"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#4A4A4A">${v}%</text>`;
+  wk.forEach((w) => {
+    const vs = rates.slice(w.a, w.b + 1).filter((x) => x != null); if (!vs.length) return;
+    const avg = Math.round(vs.reduce((a, b) => a + b, 0) / vs.length);
+    s += `<line x1="${X(w.a)}" x2="${X(w.b)}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="#DC5FCA" stroke-width="2" stroke-dasharray="5 4"/>`;
+    if (wk.length <= 6) s += `<text x="${(X(w.a) + X(w.b)) / 2}" y="${T - 12}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#B0389E">주 평균 ${avg}%</text>`;
+  });
+  // 3일 넘게 비는 구간에 이름 달기
+  let gs = -1;
+  const gap = (a, b) => { if (b - a + 1 >= 3) s += `<text x="${(X(a) + X(b)) / 2}" y="${Y(30)}" text-anchor="middle" font-size="12" fill="#8A9CA3">${a === 0 && all[0] < V.data.first ? '앱 쓰기 전' : `${md(all[a])}–${Number(all[b].slice(8, 10))} 기록 없음`}</text>`; };
+  rates.forEach((v, i) => { if (v == null) { if (gs < 0) gs = i; } else if (gs >= 0) { gap(gs, i - 1); gs = -1; } });
+  if (gs >= 0) gap(gs, rates.length - 1);
+  let seg = [];
+  const flush = () => { if (seg.length > 1) s += `<polyline points="${seg.join(' ')}" fill="none" stroke="#1E1E1E" stroke-width="2"/>`; seg = []; };
+  rates.forEach((v, i) => { if (v == null) flush(); else seg.push(`${X(i)},${Y(v)}`); }); flush();
+  rates.forEach((v, i) => { if (v != null) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="${all.length > 60 ? 2.5 : 4}" fill="#A9E4F7" stroke="#1E1E1E" stroke-width="1.5"><title>${md(all[i])} ${v}%</title></circle>`; });
+  const step = all.length > 60 ? 14 : 7;
+  all.forEach((d, i) => { if (i % step === 0 || i === all.length - 1) s += `<text x="${X(i)}" y="${H - B + 18}" text-anchor="middle" font-size="11" fill="#4A4A4A">${md(d)}</text>`; });
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="하루별 이행률과 주 평균" style="display:block">${s}</svg>`;
+  return card('1 · 계획 이행률 흐름', svg + lowNote(n, '일'), '하루 이행률(점) · 주 평균(점선) · 빈 날은 비워 둠');
+}
+const hbar = (nm, w, color, v, sub = '') => `<div class="hbar"><div style="min-width:0"><p class="nm">${esc(nm)}</p>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="track"><div style="width:${Math.min(100, w)}%;background:${color}"></div></div><p class="v">${v}</p></div>`;
+function routineCard(R) {
+  const D = V.data, all = daysIn(R.start, R.end);
+  const recDays = all.filter((d) => dayRate(d) != null);
+  const ids = new Set(D.routines.map((r) => r.id)); D.logs.filter((l) => l.kind === 'routine' && R.inR(l.date)).forEach((l) => ids.add(l.refId));
+  if (!recDays.length || !ids.size) return card('2 · 루틴 지킴', nothing);
+  const rows = [...ids].map((id) => {
+    const done = new Set(D.logs.filter((l) => l.kind === 'routine' && l.refId === id && l.result === 'done' && R.inR(l.date)).map((l) => l.date));
+    let best = 0, run = 0; for (const d of all) { if (done.has(d)) { run++; best = Math.max(best, run); } else run = 0; }
+    let now = 0; for (let d = R.end; done.has(d); d = addDays(d, -1)) now++;
+    return { id, p: pct(done.size, recDays.length), best, now };
+  }).sort((a, b) => b.p - a.p);
+  return card('2 · 루틴 지킴', rows.map((r) => hbar(routineName(r.id), r.p, 'var(--done)', r.p + '%', `최장 ${r.best}일 · 지금 ${r.now}일`)).join('') + lowNote(recDays.length, '일'), '완료한 날 ÷ 기록 있는 날 · 연속은 완료가 이어진 날');
+}
+function postponeCard(R) {
+  const D = V.data, pp = D.logs.filter((l) => l.kind === 'step' && l.result === 'postpone' && R.inR(l.date));
+  if (!pp.length) return card('3 · 미룸 패턴', nothing);
+  const byPlan = {}; pp.forEach((l) => { const k = planName(l.planId); byPlan[k] = (byPlan[k] || 0) + 1; });
+  const plans = Object.entries(byPlan).sort((a, b) => b[1] - a[1]), mx = plans[0][1];
+  const dow = [1, 2, 3, 4, 5, 6, 0].map((w) => [WEEK[w], pp.filter((l) => parse(l.date).getDay() === w).length]), mxd = Math.max(...dow.map((x) => x[1]), 1);
+  const bySteps = {}; pp.forEach((l) => { bySteps[l.refId] = (bySteps[l.refId] || 0) + 1; });
+  const top = Object.entries(bySteps).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const body = `<div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px"><div><p class="muted" style="margin-bottom:4px">큰 할 일별</p>${plans.map(([n, v]) => hbar(n, (v / mx) * 100, 'var(--yel)', v + '회')).join('')}</div>
+    <div><p class="muted" style="margin-bottom:8px">미룬 날의 요일</p><div class="dow">${dow.map(([d, v]) => `<div><b>${v}</b><div class="col"><div style="height:${Math.max((v / mxd) * 60, 2)}px;background:${v ? 'var(--yel)' : 'var(--soft)'}"></div></div><span class="muted">${d}</span></div>`).join('')}</div></div></div>
+    <div><p class="muted">많이 미룬 과정</p><ol style="margin:2px 0 0;padding-left:20px">${top.map(([id, v]) => { const s = stepOf(id); return `<li style="font-size:13.5px;padding:3px 0">${esc(s ? s.name : '지운 과정')} <b>${v}회</b> <span class="muted">· ${esc(s ? planName(s.planId) : '')}</span></li>`; }).join('')}</ol></div>`;
+  return card('3 · 미룸 패턴', body + lowNote(pp.length, '건'), `미룸 ${pp.length}회`);
+}
+const RES = [['완료', 'var(--done)'], ['이어서', 'var(--blue)'], ['10초', 'var(--lav)'], ['미룸', 'var(--yel)']];
+const resKind = (l) => (l.result === 'progress' ? (l.pct >= 100 ? 0 : 1) : l.result === 'ten' ? 2 : l.result === 'postpone' ? 3 : -1);
+function resistCard(R) {
+  const ls = V.data.logs.filter((l) => l.kind === 'step' && R.inR(l.date) && l.resistance >= 1 && l.resistance <= 5);
+  if (!ls.length) return card('4 · 하기 싫은 정도와 결과', nothing, '정도를 누른 할 일만');
+  const rows = [1, 2, 3, 4, 5].map((k) => {
+    const g = ls.filter((l) => l.resistance === k), c = [0, 0, 0, 0]; g.forEach((l) => { const i = resKind(l); if (i >= 0) c[i]++; });
+    const t = c.reduce((a, b) => a + b, 0);
+    const bar = t ? `<div class="stack">${c.map((x, i) => (x ? `<div style="width:${(x / t) * 100}%;background:${RES[i][1]}"></div>` : '')).join('')}</div>` : '<div class="stack" style="border-color:var(--soft)"></div>';
+    return `<div style="display:grid;grid-template-columns:70px minmax(0,1fr) 40px;align-items:center;gap:10px;padding:4px 0"><p style="font-size:14px">정도 ${k}</p>${bar}<p class="muted" style="text-align:right">${g.length}건</p></div>`;
+  }).join('');
+  return card('4 · 하기 싫은 정도와 결과', rows + `<p class="legend">${RES.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</p>` + lowNote(ls.length, '건'), `정도를 누른 ${ls.length}건만`);
+}
+function tenCard(R) {
+  const ls = V.data.logs.filter((l) => l.kind === 'step' && R.inR(l.date) && (l.result === 'ten' || l.continued));
+  if (!ls.length) return card('5 · 10초 시도 뒤', nothing, '10초를 누른 할 일만');
+  const cont = ls.filter((l) => l.continued && l.result === 'progress');
+  const avg = cont.length ? Math.round(cont.reduce((a, l) => a + (l.pct || 0), 0) / cont.length) : 0;
+  return card('5 · 10초 시도 뒤', `<div style="display:flex;gap:28px;align-items:flex-end"><div><p class="big">${cont.length} / ${ls.length}</p><p style="font-size:13px">이어서까지 간 기록</p></div><div><p class="big">${cont.length ? avg + '%' : '—'}</p><p style="font-size:13px">이어서 한 평균 진행</p></div></div>` + lowNote(ls.length, '건'), '10초를 누른 할 일만');
+}
+
+// ---------- 행동·관찰 탭 ----------
+function actTab(R) { return `<div class="row2">${tagCard(R)}${wordCard(R)}</div>`; }
+function tagCard(R) {
+  const acts = V.data.logs.filter((l) => l.kind === 'action' && R.inR(l.date));
+  const tagged = acts.filter((l) => (l.tags || []).length);
+  if (!acts.length) return card('6 · 행동 태그', nothing);
+  const cnt = {}; const add = (k, l) => { cnt[k] = cnt[k] || [0, 0]; cnt[k][l.type === 'avoid' ? 1 : 0]++; };
+  acts.forEach((l) => { const t = l.tags || []; if (t.length) t.forEach((g) => add('#' + g, l)); else add('태그 없음', l); });
+  const rows = Object.entries(cnt).sort((a, b) => (a[0] === '태그 없음') - (b[0] === '태그 없음') || b[1][0] + b[1][1] - (a[1][0] + a[1][1]));
+  const mx = Math.max(...rows.map(([, v]) => Math.max(v[0], v[1])), 1);
+  const bar = (v, c) => `<div class="b"><div style="width:${(v / mx) * 100}%;background:${v ? c : 'var(--soft)'};border-color:${v ? 'var(--ink)' : 'var(--soft)'}"></div><span style="color:${v ? 'var(--ink)' : 'var(--faint)'}">${v}</span></div>`;
+  const head = '<div class="pair muted" style="border-top:0;padding:0"><span>태그</span><span>했어</span><span>하기 싫었어</span></div>';
+  const body = rows.map(([k, v]) => `<div class="pair"><p style="font-size:14px;font-weight:600;color:${k === '태그 없음' ? 'var(--quiet)' : 'var(--ink)'}">${esc(k)}</p>${bar(v[0], 'var(--blue)')}${bar(v[1], 'var(--pink)')}</div>`).join('');
+  const top = rows.filter(([k]) => k !== '태그 없음').slice(0, 4).map(([k]) => k);
+  const wks = [...new Set(acts.map((l) => sunOf(l.date)))].sort().slice(-3);
+  const minis = wks.map((sun) => {
+    const wa = acts.filter((l) => sunOf(l.date) === sun);
+    const line = (k) => { const d = wa.filter((l) => (l.tags || []).includes(k.slice(1)) && l.type !== 'avoid').length, a = wa.filter((l) => (l.tags || []).includes(k.slice(1)) && l.type === 'avoid').length; return `<div><span class="muted">${esc(k)}</span><span><b>${d}</b> / <b style="color:${a ? 'var(--plum)' : 'var(--faint)'}">${a}</b></span></div>`; };
+    return `<div class="mini"><p class="t">${md(addDays(sun, -6))}주</p>${top.map(line).join('')}</div>`;
+  }).join('');
+  const weekly = top.length ? `<div><p class="muted" style="margin:8px 0 6px">주별 변화 · 했어 / 하기 싫었어</p><div style="display:grid;grid-template-columns:repeat(${Math.max(wks.length, 1)},minmax(0,1fr));gap:10px">${minis}</div></div>` : '';
+  return card('6 · 행동 태그', head + body + weekly + lowNote(tagged.length, '건'), '키워드 사전 기준 · 이어서 한 것도 했어로 셈');
+}
+const PARTICLES = ['에서', '으로', '한테', '은', '는', '이', '가', '을', '를', '에', '도', '로', '와', '과', '랑'];
+function words(text, stop) {
+  return text.split(/[\s.,!?·…~"'()\[\]{}:;\/]+/).map((w) => {
+    for (const p of PARTICLES) if (w.length > p.length + 1 && w.endsWith(p)) return w.slice(0, -p.length);
+    return w;
+  }).filter((w) => w.length >= 2 && !stop.has(w));
+}
+function wordCard(R) {
+  const D = V.data, facts = Object.entries(D.days).filter(([d]) => R.inR(d)).flatMap(([, v]) => (v.facts || []).map((f) => f.text || '')).filter((t) => t.trim());
+  const stop = new Set(V.stops), cnt = {};
+  facts.forEach((t) => words(t, stop).forEach((w) => { cnt[w] = (cnt[w] || 0) + 1; }));
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).slice(0, 20), mx = top.length ? top[0][1] : 1;
+  const chips = top.length ? `<div class="words">${top.map(([w, c]) => `<span style="background:rgba(169,228,247,${(0.15 + (0.85 * c) / mx).toFixed(2)});font-size:${Math.round(13 + (6 * c) / mx)}px">${esc(w)}<b>${c}</b></span>`).join('')}</div>` : nothing;
+  const stopsUI = `<div class="stops"><div style="display:flex;justify-content:space-between;align-items:baseline"><p style="font-family:var(--pix);font-size:13px;font-weight:700">뺄 말 ${V.stops.length}</p><p class="muted">× 누르면 다시 셈 · 고친 목록만 이 Mac에 저장</p></div>
+    <div class="chips">${V.stops.map((w) => `<button data-unstop="${esc(w)}" aria-label="${esc(w)} 빼기 취소">${esc(w)} <span aria-hidden="true">×</span></button>`).join('')}</div>
+    <form id="stopForm"><label for="stopNew" class="sr">뺄 말 더하기</label><input id="stopNew" placeholder="뺄 말 적기" autocomplete="off"><button type="submit">더하기</button></form></div>`;
+  return card('7 · 관찰 문장에 자주 나온 말', chips + lowNote(facts.length, '개') + stopsUI, `정리 문장 ${facts.length}개 · 상위 20개`);
+}
+
+// ---------- 보상 탭 ----------
+function weekAvg(sun) { const vs = daysIn(addDays(sun, -6), sun).map(dayRate).filter((x) => x != null); return vs.length ? Math.round(vs.reduce((a, b) => a + b, 0) / vs.length) : null; }
+function rewardTab(R) {
+  const D = V.data;
+  const suns = [...new Set(daysIn(R.start, R.end).filter((d) => dayRate(d) != null || (D.weeks[sunOf(d)] || {}).reward).map(sunOf))].sort().reverse();
+  const settled = suns.filter((s) => (D.weeks[s] || {}).reward);
+  const avgOf = (list) => { const v = list.map(weekAvg).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  const give = settled.filter((s) => D.weeks[s].reward.choice === 'give'), pass = settled.filter((s) => D.weeks[s].reward.choice === 'pass');
+  const cmpBox = (t, v, n, bg) => `<div style="background:${bg}"><p style="font-size:13px;font-weight:600">${t}</p><p class="big" style="margin-top:4px;color:${v == null ? 'var(--faint)' : 'var(--ink)'}">${v == null ? '—' : v + '%'}</p><p class="muted" style="margin-top:2px">${v == null ? '아직 없음' : `평균 이행률 · ${n}주`}</p></div>`;
+  const c8 = card('8 · 보상 받은 주와 수고많았어 주', settled.length ? `<div class="cmp">${cmpBox('보상 받은 주', avgOf(give), give.length, 'var(--g-pink)')}${cmpBox('수고많았어 주', avgOf(pass), pass.length, '#FFFFFF')}</div>` + lowNote(settled.length, '주') : nothing, '일요일 정산이 있는 주만');
+  const boxRows = D.box.slice().sort((a, b) => (b.earnedDate || '').localeCompare(a.earnedDate || '')).map((b) => `<div class="boxrow"><p>${esc(b.name)} <span class="muted">· ${b.earnedDate ? md(addDays(sunOf(b.earnedDate), -6)) + '주' : ''}</span></p>${b.usedDate ? `<span class="ok">받음 ${md(b.usedDate)}</span>` : '<span class="muted">보상함에 있음</span>'}</div>`).join('');
+  const used = D.box.filter((b) => b.usedDate).length;
+  const cBox = card('보상함', boxRows || nothing, D.box.length ? `${D.box.length}개 · 받음 ${used}` : '');
+  const doneSteps = (sun) => { const from = addDays(sun, -6); return [...new Set(D.logs.filter((l) => l.kind === 'step' && l.result === 'progress' && l.pct >= 100 && l.date >= from && l.date <= sun).map((l) => (stepOf(l.refId) || {}).name || '지운 과정'))]; };
+  const rows = suns.map((sun) => {
+    const w = (D.weeks[sun] || {}).reward, rec = daysIn(addDays(sun, -6), sun).filter((d) => dayRate(d) != null).length;
+    const badge = !w ? ['var(--tint)', '정산 안 함'] : w.choice === 'give' ? ['var(--g-pink)', '보상'] : ['#FFFFFF', '수고많았어'];
+    const st = doneSteps(sun), avg = weekAvg(sun);
+    return `<div class="wk"><p class="w">${md(addDays(sun, -6))} – ${md(sun)}</p><span class="badge" style="background:${badge[0]}">${badge[1]}</span><p>${w && w.choice === 'give' ? esc(w.name) : '—'}</p><p style="text-align:right;font-weight:700">${avg == null ? '—' : avg + '%'}</p><div>${st.length ? `<ul>${st.slice(0, 5).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>${st.length > 5 ? `<p class="muted" style="margin:2px 0 0 18px">외 ${st.length - 5}개</p>` : ''}` : `<p class="muted">기록 ${rec}일</p>`}</div></div>`;
+  }).join('');
+  const cWeeks = card('주별로 보기', suns.length ? '<div class="wk h"><span>주</span><span>정산</span><span>직접 쓴 보상</span><span style="text-align:right">평균 이행률</span><span>그 주에 끝낸 과정</span></div>' + rows : nothing, '최근 주부터');
+  return `<div class="row2">${c8}${cBox}</div>${cWeeks}`;
+}
+</script>
+</body>
+</html>
