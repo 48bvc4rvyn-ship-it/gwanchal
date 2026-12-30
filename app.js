@@ -1,5 +1,5 @@
 // 나 관찰 기록 앱 — 계획 탭(루틴, 오늘 할 일), 할 일 관리, 설정, 백업
-const APP_VERSION = '0.4.1';
+const APP_VERSION = '0.4.2';
 const DEFAULT_ROUTINES = [
   { id: 'air', name: '환기 5분' },
   { id: 'bed', name: '침대 돌돌이' },
@@ -449,9 +449,6 @@ function renderSettings() {
   html += `<section class="card"><div class="card-head"><h2>분야</h2></div><p class="muted">큰 할 일을 만들 때 고르는 분야야. 지운 분야도 이미 만든 큰 할 일에는 그대로 남아.</p>
     ${S.areas.map((a) => `<div class="res-row"><span>${esc(a)}</span><button class="link" style="color:var(--quiet)" data-act="area-del" data-v="${esc(a)}">${S.ui.confirm === `area:${a}` ? '정말 삭제' : '삭제'}</button></div>`).join('')}
     <div style="display:flex;gap:6px"><label for="area-new" class="sr">새 분야</label><input id="area-new" class="line-input" placeholder="새 분야 (예: 행정, 여행)" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="area-add">추가</button></div></section>`;
-  html += `<section class="card"><div class="card-head"><h2>보상 목록</h2></div>
-    ${S.rewards.map((r) => `<div class="res-row"><span>${esc(r.name)}</span><button class="link" style="color:var(--quiet)" data-act="reward-del" data-id="${r.id}">${S.ui.confirm === `rw:${r.id}` ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p class="muted">보상이 없어.</p>'}
-    <p class="muted">새 보상은 일요일 주간 정산의 '+ 보상 추가'에서 넣을 수 있어.</p></section>`;
   html += `<section class="card"><div class="card-head"><h2>저장 상태</h2></div>
     <p class="muted">${S.persisted === true ? '이 기기에 영구 저장으로 설정돼 있어.' : S.persisted === false ? '브라우저가 영구 저장을 허락 안 했어. 홈 화면에 추가한 앱으로 쓰고 백업 자주 해 줘.' : '저장 상태 확인하는 중.'}</p>
     <p class="muted">메모 ${S.memos.length}개 · 기록 ${S.logs.length}개 · 큰 할 일 ${S.plans.length}개 · 과정 ${S.steps.length}개 · 버전 ${APP_VERSION}</p></section>`;

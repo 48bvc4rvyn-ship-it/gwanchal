@@ -63,7 +63,7 @@ function renderJournal() {
   let html = header('관찰하기');
   html += `<section class="card" style="border-color:var(--ink);gap:8px">
     <label for="memo" class="muted">너가 하는 모든 행동이 궁금해</label>
-    <textarea id="memo" class="memo-input" rows="3" placeholder="판단 없이, 생각나는 대로">${esc(S.ui.memoDraft || '')}</textarea>
+    <textarea id="memo" class="memo-input" rows="3" placeholder="판단하지마">${esc(S.ui.memoDraft || '')}</textarea>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="muted">시간 자동으로 저장됨</p><button class="btn primary big" data-act="memo-save" style="padding:0 20px">기록</button></div></section>`;
   html += `<section style="display:flex;flex-direction:column;gap:8px"><div class="card-head"><h2 style="margin:0;font-size:15px">오늘 · ${parseDay(S.today).getMonth() + 1}월 ${parseDay(S.today).getDate()}일</h2><p class="muted">메모 ${list.length}</p></div>`;
   html += list.length ? list.map(memoCard).join('') : `<p class="empty" style="background:var(--panel);border:2px solid var(--line)">아직 메모가 없어.</p>`;
@@ -230,7 +230,7 @@ function renderCloseResult(date, title) {
     <div class="grid3">${[['완료·이행', n(['done'])], ['10초 시도', n(['ten'])], ['미룸·안 함', n(['skip', 'none'])]].map(([l, v]) => `<div class="stat"><p class="v">${v}</p><p class="l">${l}</p></div>`).join('')}</div>
     <div>${items.map((i) => `<div class="res-row"><span>${esc(i.name)}</span><span class="${i.kind}">${esc(i.label)}</span></div>`).join('')}</div></section>`;
   if (isSunday(date)) html += `<button class="btn primary big wide" data-act="close-step" data-v="3">다음: 이번 주 정산</button>`;
-  else html += `<p class="muted" style="text-align:center">수고 많았어. 보상은 일요일에 한 주를 보고 정해.</p>`;
+  else html += `<p style="text-align:center;font-size:15px;font-weight:700;margin-top:4px">수고많았어!</p>`;
   html += rewardBoxHtml();
   $view.innerHTML = html;
 }
@@ -274,18 +274,15 @@ function renderWeekly(sun, title) {
   html += `<section class="card"><div class="card-head"><h2>이번 주</h2><p class="muted">${fmtShort(days[0])} – ${fmtShort(sun)}</p></div><div>${days.map(weekDayRow).join('')}</div></section>`;
   const plans = weekPlans(sun);
   html += `<section class="card"><div class="card-head"><h2>이번 주에 한 계획</h2></div>${plans || '<p class="muted">이번 주 할 일 기록이 없어.</p>'}</section>`;
-  html += `<section class="card"><div class="card-head"><h2>이번 주 보상</h2><p class="muted">결과를 보고 직접 골라</p></div>`;
+  html += `<section class="card"><div class="card-head"><h2>이번 주 보상</h2></div>`;
   if (week.reward) {
     const r = week.reward;
     html += `<div class="result"><span>${r.choice === 'give' ? `<b>${esc(r.name)}</b>${r.boxed ? ' · 보상함에 넣음' : ' · 받음'}` : '<b>수고많았어</b> · 이번 주는 넘어감'}</span><button class="link" data-act="reward-undo">취소</button></div>`;
   } else if (S.ui.rewardMode === 'give') {
-    html += `<p class="muted">뭐 받을까?</p><div style="display:flex;flex-direction:column;gap:6px">`;
-    html += S.rewards.map((r) => `<button class="choice ${S.ui.rewardPick === r.id ? 'on' : ''}" data-act="reward-pick" data-id="${r.id}" aria-pressed="${S.ui.rewardPick === r.id}"><span>${esc(r.name)}</span><span class="muted">${S.ui.rewardPick === r.id ? '선택됨' : ''}</span></button>`).join('');
-    html += S.ui.rewardAdd
-      ? `<div style="display:flex;gap:6px"><label for="rw-new" class="sr">새 보상</label><input id="rw-new" class="line-input" placeholder="새 보상" autocomplete="off"><button class="btn primary" style="min-height:44px" data-act="reward-add">추가</button></div>`
-      : `<button class="btn dashed" data-act="reward-add-open">+ 보상 추가</button>`;
-    html += `</div><div class="grid2"><button class="btn big" data-act="reward-give" data-v="box" ${S.ui.rewardPick ? '' : 'disabled'}>보상함에 넣기</button><button class="btn primary big" data-act="reward-give" data-v="now" ${S.ui.rewardPick ? '' : 'disabled'}>지금 받기</button></div>
-      <button class="link" style="align-self:flex-start" data-act="reward-mode" data-v="">← 뒤로</button>`;
+    // 보상은 목록에서 고르지 않고 매주 직접 적어요
+    html += `<div class="grid2"><button class="btn primary big" data-act="reward-mode" data-v="" aria-pressed="true">보상을 받자</button><button class="btn big" data-act="reward-pass" aria-pressed="false">수고많았어</button></div>
+      <label for="rw-write" class="muted" style="margin-top:4px">이번 주 나한테 줄 보상</label><input id="rw-write" class="line-input" autocomplete="off" value="${esc(S.ui.rewardDraft || '')}">
+      <div class="grid2"><button class="btn big" data-act="reward-give" data-v="box">보상함에 넣기</button><button class="btn primary big" data-act="reward-give" data-v="now">지금 받기</button></div>`;
   } else {
     html += `<div class="grid2"><button class="btn primary big" data-act="reward-mode" data-v="give">보상을 받자</button><button class="btn big" data-act="reward-pass">수고많았어</button></div>`;
   }
@@ -389,12 +386,13 @@ async function handleTabsAct(act, id, v) {
       S.ui.rewardAdd = false; S.ui.rewardPick = r.id; return true;
     }
     case 'reward-give': {
-      const sun = S.closeDate || S.today; const r = S.rewards.find((x) => x.id === S.ui.rewardPick); if (!r) return true;
+      const sun = S.closeDate || S.today; const name = (document.getElementById('rw-write')?.value || '').trim();
+      if (!name) { toast('보상을 적어 줘'); return true; }
       const boxId = uid(); const boxed = v === 'box';
-      S.rewardBox.push({ id: boxId, rewardId: r.id, name: r.name, earnedDate: sun, usedDate: boxed ? null : S.today });
+      S.rewardBox.push({ id: boxId, rewardId: null, name, earnedDate: sun, usedDate: boxed ? null : S.today });
       await DB.setKV('rewardBox', S.rewardBox);
-      await saveWeek(sun, { ...getWeek(sun), reward: { choice: 'give', rewardId: r.id, name: r.name, boxId, boxed }, closedAt: Date.now() });
-      S.ui.rewardMode = null; toast(boxed ? '보상함에 넣었어' : '보상 받았어'); return true;
+      await saveWeek(sun, { ...getWeek(sun), reward: { choice: 'give', rewardId: null, name, boxId, boxed }, closedAt: Date.now() });
+      S.ui.rewardMode = null; S.ui.rewardDraft = ''; toast(boxed ? '보상함에 넣었어' : '보상 받았어'); return true;
     }
     case 'reward-pass': { const sun = S.closeDate || S.today; await saveWeek(sun, { ...getWeek(sun), reward: { choice: 'pass' }, closedAt: Date.now() }); toast('수고많았어'); return true; }
     case 'reward-undo': {
@@ -431,6 +429,7 @@ async function handleTabsChange(el) {
 }
 document.addEventListener('input', (e) => {
   if (e.target.id === 'act') { S.ui.actDraft = e.target.value; const p = document.getElementById('tagPreview'); if (p) p.innerHTML = tagPreviewHtml(e.target.value, 'act'); }
+  if (e.target.id === 'rw-write') S.ui.rewardDraft = e.target.value;
   if (e.target.id === 'mv') { S.ui.mvDraft = e.target.value; const p = document.getElementById('tagPreviewMv'); if (p) p.innerHTML = tagPreviewHtml(e.target.value, 'mv'); }
   if (e.target.id === 'fu') { S.ui.followDraft = e.target.value; const p = document.getElementById('tagPreviewFu'); if (p) p.innerHTML = tagPreviewHtml(e.target.value, 'fu'); }
 });
